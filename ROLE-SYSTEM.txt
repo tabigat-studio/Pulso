@@ -1,35 +1,26 @@
-PULSO — система ролей
-Tabigat Studio
+PULSO — ROLE SYSTEM (Tabigat Studio)
 
-Иерархия:
-OWNER
-  Полный доступ. Единственный пользователь, который может назначать
-  и снимать роли ADMIN, SENIOR_MOD, MOD и JUNIOR_MOD.
+OWNER: Daniel. The only owner is the Supabase-authenticated account whose
+verified email is configured in pulso_is_owner() and ownerEmail. A display name is
+not proof of ownership. Never share the owner login or email verification access.
 
-ADMIN
-  Административный доступ к панели и инструментам управления, доступным
-  администраторам. Не может назначать другие роли.
+Roles:
+- OWNER — full control; only OWNER can appoint/remove moderators.
+- SENIOR_MOD — senior moderator.
+- MOD — moderator.
+- JUNIOR_MOD — junior moderator.
+- USER — regular member.
 
-SENIOR_MOD
-  Расширенные инструменты модерации, включая блокировку пользователей.
+Role changes are written to the owner's grants document. Supabase RLS blocks
+other accounts from writing owner/grants documents. The client also checks OWNER
+before offering role-management actions.
 
-MOD
-  Модерация публикаций и обработка жалоб в пределах своей роли.
+Usernames:
+- The public profile name (nick) is unique without regard to uppercase/lowercase.
+- PostgreSQL enforces uniqueness with a unique index.
+- If an existing duplicate nickname prevents the index from being created, resolve
+  the duplicate profile names before rerunning the index statement.
 
-JUNIOR_MOD
-  Базовая модерация публикаций и жалоб.
-
-USER
-  Обычный участник платформы.
-
-Назначение ролей:
-1. Владелец входит с email, прописанным в ownerEmail и pulso_is_owner().
-2. Открывает «Управление» → «Участники».
-3. В списке участника выбирает роль в поле «Роль».
-4. Изменения сохраняются в Supabase.
-
-Защита:
-- Роль OWNER не выдаётся через форму регистрации.
-- Клиентская проверка интерфейса не считается механизмом безопасности.
-- SQL RLS запрещает обычным пользователям изменять документы grants и owner.
-- Не размещайте Supabase service_role key в публичном HTML.
+Avatars:
+- Users can upload PNG/JPG/WEBP/GIF profile images.
+- The browser resizes/compresses the image before saving it in the profile record.
