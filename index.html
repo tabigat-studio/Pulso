@@ -7,12 +7,10 @@
 <div id="root"></div>
 <script>
 /* ===== НАСТРОЙКИ PULSO =====
-   PULSO использует Cloudflare Worker + D1. Секреты хранятся только в Cloudflare. */
+   Заполни, чтобы Пульсо работала на своём сайте через Supabase.
+   Для публичной работы укажи Supabase URL, anon key и email владельца. Без Supabase доступен только локальный предпросмотр. */
 window.PULSO_CONFIG = {
-  apiUrl: "https://pulso.mrmalyuskinyt.workers.dev",
-  ownerEmail: "malyuskinyt@gmail.com",
-  // На текущем этапе доступен вход по email и паролю.
-  login: { google: false, apple: false, phone: false }
+  apiUrl: "https://pulso.mrmalyuskinyt.workers.dev"
 };
 </script>
 <style>
@@ -23,9 +21,14 @@ button,input,textarea,select{color:inherit}
 <script>
 (() => {
   const C = window.PULSO_CONFIG || {};
-  if (window.claude) return; // внутри Claude работает своя база
+  if (window.claude) return;
 
-  // --- Установка как приложение (PWA) ---
+  const API = String(C.apiUrl || "").replace(/\/+$/, "");
+  if (!API) {
+    console.error("PULSO: apiUrl is not configured.");
+    return;
+  }
+
   if (/^https?:$/.test(location.protocol)) {
     const add = (tag, attrs) => { const e = document.createElement(tag); Object.assign(e, attrs); document.head.appendChild(e); };
     add("link", { rel: "manifest", href: "manifest.webmanifest" });
@@ -34,8 +37,133 @@ button,input,textarea,select{color:inherit}
     if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
 
+  let currentSession = null;
+  let currentUser = null;
   let resolveReady;
-  const ready = new Promise(r => (resolveReady = r));
+  const ready = new Promise(r => resolveReady = r);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const b64 = s => btoa(unescape(encodeURIComponent(s)));
+  const tokenKey = "pulso_session_token";
+
+  async function request(path, options = {}) {
+    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+    if (currentSession?.access_token) headers.Authorization = "Bearer " + currentSession.access_token;
+    let response;
+    try {
+      response = await fetch(API + path, { ...options, headers });
+    } catch (e) {
+      throw new Error("Не удалось связаться с сервером PULSO. Проверь адрес API и подключение.");
+    }
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { error: raw || "Некорректный ответ API" }; }
+    if (!response.ok) throw new Error(data.error || data.message || ("Ошибка API: " + response.status));
+    return data;
+  }
+
+  function setSession(data) {
+    currentSession = { access_token: data.token, user: data.user };
+    currentUser = data.user;
+    localStorage.setItem(tokenKey, data.token);
+    return { data: { session: currentSession, user: data.user }, error: null };
+  }
+
+  const auth = {
+    async getSession() {
+      const token = localStorage.getItem(tokenKey);
+      if (!token) return { data: { session: null }, error: null };
+      currentSession = { access_token: token, user: null };
+      try {
+        const me = await request("/api/me");
+        currentUser = me.user;
+        currentSession.user = me.user;
+        return { data: { session: currentSession }, error: null };
+      } catch {
+        localStorage.removeItem(tokenKey);
+        currentSession = currentUser = null;
+        return { data: { session: null }, error: null };
+      }
+    },
+    onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
+    async signInWithPassword({ email, password }) {
+      try { return setSession(await request("/api/login", { method: "POST", body: JSON.stringify({ email, password }) })); }
+      catch (error) { return { data: null, error }; }
+    },
+    async signUp({ email, password }) {
+      try {
+        const base = (email.split("@")[0] || "user").toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20);
+        const username = (base.length >= 3 ? base : "user" + base).slice(0, 24);
+        return setSession(await request("/api/register", { method: "POST", body: JSON.stringify({ email, password, username, displayName: username }) }));
+      } catch (error) { return { data: null, error }; }
+    },
+    async signOut() {
+      localStorage.removeItem(tokenKey);
+      currentSession = currentUser = null;
+      return { error: null };
+    },
+    async resetPasswordForEmail() {
+      return { error: new Error("Восстановление пароля ещё не подключено. Эта функция будет добавлена перед публичным запуском.") };
+    },
+    async updateUser() {
+      return { error: new Error("Смена пароля пока не подключена.") };
+    },
+    async signInWithOAuth() { return { data: null, error: new Error("Этот способ входа пока не подключён.") }; },
+    async signInWithOtp() { return { data: null, error: new Error("Вход по SMS пока не подключён.") }; },
+    async verifyOtp() { return { data: null, error: new Error("Вход по SMS пока не подключён.") }; }
+  };
+
+  function makeQuery(table) {
+    let params = {}, method = "GET", payload = null;
+    const q = {
+      select() { return q; },
+      eq(k, v) { params[k] = v; return q; },
+      limit(n) { params.limit = n; return q; },
+      order() { return q; },
+      maybeSingle() { return q.then(x => ({ data: x.data?.[0] || null, error: x.error })); },
+      upsert(row) { method = "PUT"; payload = row; return q; },
+      delete() { method = "DELETE"; return q; },
+      then(resolve, reject) { return execute().then(resolve, reject); }
+    };
+    async function execute() {
+      try {
+        if (table === "pulso_docs") {
+          if (method === "PUT") return { data: await request("/api/docs", { method: "PUT", body: JSON.stringify(payload) }), error: null };
+          if (method === "DELETE") return { data: await request("/api/docs?path=" + encodeURIComponent(params.path || ""), { method: "DELETE" }), error: null };
+          if (params.path) {
+            const d = await request("/api/docs?path=" + encodeURIComponent(params.path));
+            return { data: d.exists ? { path: d.path, data: d.data } : null, error: null };
+          }
+          const rows = await request("/api/collections?name=" + encodeURIComponent(params.parent || ""));
+          return { data: rows.map(x => ({ path: x.path, data: x.data })), error: null };
+        }
+        throw new Error("Этот тип запроса пока не подключён к Cloudflare API.");
+      } catch (error) { return { data: null, error }; }
+    }
+    return q;
+  }
+
+  const sb = {
+    auth,
+    from(table) { return makeQuery(table); },
+    async rpc(name) {
+      if (name === "pulso_delete_me") {
+        try { return { data: await request("/api/account", { method: "DELETE" }), error: null }; }
+        catch (error) { return { data: null, error }; }
+      }
+      return { data: null, error: new Error("Неизвестная операция.") };
+    },
+    channel() {
+      const handlers = [];
+      return {
+        on(_type, _filter, fn) { if (typeof fn === "function") handlers.push(fn); return this; },
+        subscribe(fn) { if (fn) fn("SUBSCRIBED"); return this; },
+        track() {},
+        presenceState() { return {}; }
+      };
+    },
+    removeChannel() {}
+  };
+
   const css = `
   #pz{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:16px;background:#11150F;font-family:Inter,system-ui,sans-serif;color:#F7FFEF}
   #pz .c{width:100%;max-width:380px;background:#171C14;border:1px solid rgba(225,255,184,.18);border-radius:22px;padding:26px 22px}
@@ -44,331 +172,112 @@ button,input,textarea,select{color:inherit}
   #pz p{color:#9BA694;margin:0 0 18px;font-size:14px}
   #pz input{box-sizing:border-box;width:100%;margin:0 0 10px;padding:13px 14px;border-radius:14px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}
   #pz input:focus{border-color:#B7F76B}
-  #pz button{width:100%;padding:13px;border:0;border-radius:14px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;margin-top:4px}
-  #pz .p{background:#B7F76B;color:#11150F}
-  #pz .s{background:transparent;color:#E1FFB8;border:1px solid rgba(225,255,184,.18);margin-top:8px}
-  #pz button:disabled{opacity:.5}
-  #pz .o{display:flex;align-items:center;justify-content:center;gap:10px;background:#F7FFEF;color:#11150F;margin:0 0 8px}
-  #pz .o[data-p=apple]{background:#000;color:#fff;border:1px solid rgba(225,255,184,.18)}
-  #pz .or{display:flex;align-items:center;gap:10px;margin:10px 0 14px;color:#6F7968;font-size:12px}
-  #pz .or:before,#pz .or:after{content:"";flex:1;height:1px;background:rgba(225,255,184,.12)}
-  #pz .tabs{display:flex;gap:6px;padding:4px;margin:0 0 12px;border-radius:14px;background:#1D2419}
-  #pz .t{margin:0;padding:9px;background:transparent;color:#9BA694;font-size:14px}
-  #pz .t.on{background:#B7F76B;color:#11150F}
-  #pz .l{background:transparent;color:#9BA694;font-weight:500;font-size:13px;padding:10px 0 0}
-  #pz .c{max-height:calc(100vh - 32px);overflow:auto}
-  #pz [hidden]{display:none!important}
-  #pz .lg{margin:14px 0 0;font-size:12px;color:#6F7968;text-align:center}
-  #pz .lg a{color:#E1FFB8}
-  #pz .dz{background:#FF7891;color:#11150F}
-  #pmenu{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9999;min-width:240px;padding:6px;border-radius:16px;background:#1D2419;border:1px solid rgba(225,255,184,.18);box-shadow:0 12px 40px rgba(0,0,0,.5);font-family:Inter,system-ui,sans-serif}
-  #pmenu[hidden]{display:none}
-  #pmenu .who{padding:8px 12px;font-size:12px;color:#6F7968;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #pmenu button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-radius:10px;background:transparent;color:#F7FFEF;font:500 14px Inter,system-ui,sans-serif;cursor:pointer}
-  #pmenu button:hover{background:rgba(225,255,184,.08)}
-  #pmenu button.d{color:#FF7891}
-  #pdmb{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9998;width:54px;height:54px;border-radius:50%;border:0;background:#B7F76B;color:#11150F;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-  #pdmb .bd{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#FF7891;color:#11150F;font:800 11px/20px Inter,system-ui,sans-serif}
-  #pdmb .bd[hidden]{display:none}
-  #pdm{position:fixed;inset:0;z-index:99998;display:flex;flex-direction:column;background:#11150F;color:#F7FFEF;font-family:Inter,system-ui,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-  #pdm[hidden]{display:none}
-  #pdm>*{width:100%;max-width:640px;margin-left:auto;margin-right:auto;box-sizing:border-box}
-  #pdm .hd{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid rgba(225,255,184,.1)}
-  #pdm .hd h2{flex:1;margin:0;font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #pdm .ic{width:38px;height:38px;border-radius:50%;border:1px solid rgba(225,255,184,.18);background:#171C14;color:#F7FFEF;font-size:17px;cursor:pointer}
-  #pdm>input{margin:12px auto;display:block;width:calc(100% - 32px);max-width:608px;padding:12px 14px;border-radius:14px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}
-  #pdm .ls,#pdm .ch{flex:1;overflow:auto;padding:0 16px 16px}
-  #pdm .rw{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid rgba(225,255,184,.07);background:transparent;color:inherit;text-align:left;cursor:pointer}
-  #pdm .av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#F7FFEF}
-  #pdm .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  #pdm .tx b{font-size:15px}
-  #pdm .tx small{color:#9BA694;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #pdm .rw time{color:#6F7968;font-size:12px}
-  #pdm .nw{width:10px;height:10px;border-radius:50%;background:#B7F76B}
-  #pdm .em{color:#9BA694;text-align:center;padding:30px 16px;font-size:14px}
-  #pdm .ch{display:flex;flex-direction:column;gap:6px;padding-top:14px}
-  #pdm .bb{max-width:78%;align-self:flex-start;padding:9px 12px 6px;border-radius:18px 18px 18px 6px;background:#1D2419;font-size:15px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
-  #pdm .bb.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:#B7F76B;color:#11150F}
-  #pdm .bb time{display:block;margin-top:3px;font-size:11px;opacity:.6;text-align:right}
-  #pdm .in{display:flex;gap:8px;padding:10px 16px 14px;border-top:1px solid rgba(225,255,184,.1)}
-  #pdm .in textarea{flex:1;resize:none;max-height:120px;padding:12px 14px;border-radius:20px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}
-  #pdm .in .p{width:46px;height:46px;flex:none;border:0;border-radius:50%;background:#B7F76B;color:#11150F;font-size:18px;cursor:pointer}
-  #pz .m{min-height:20px;margin-top:12px;font-size:13px;color:#9BA694}
+  #pz button{width:100%;padding:13px;border:0;border-radius:13px;background:#B7F76B;color:#17200f;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;margin-top:8px}
+  #pz button.s,#pz button.l{background:transparent;color:#E1FFB8;border:1px solid rgba(225,255,184,.18)}
+  #pz .m{min-height:18px;margin-top:12px;color:#9BA694;font-size:12px}
   #pz .m.e{color:#FF7891}
-  #pout{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9999;padding:6px 11px;border-radius:999px;border:1px solid rgba(225,255,184,.18);background:rgba(23,28,20,.85);color:#9BA694;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}`;
+  #pz .lg{margin-top:20px!important;font-size:11px!important;line-height:1.5}
+  #pz a{color:#E1FFB8}
+  `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
-  const API = (C.apiUrl || "https://pulso.mrmalyuskinyt.workers.dev").replace(/\/$/, "");
-  const TOKEN_KEY = "pulso_session_token";
-  let currentSession = null;
-  const listeners = new Set();
-  async function api(path, options={}) {
-    const headers = { "Content-Type":"application/json", ...(options.headers||{}) };
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(API + path, { ...options, headers });
-    let payload = {}; try { payload = await response.json(); } catch {}
-    if (!response.ok) throw new Error(payload.error || `Ошибка сервера (${response.status})`);
-    return payload;
-  }
-  function sessionFrom(payload) {
-    const session = { access_token: payload.token, user: payload.user };
-    currentSession = session; localStorage.setItem(TOKEN_KEY, payload.token);
-    listeners.forEach(fn => fn("SIGNED_IN", session)); return session;
-  }
-  const auth = {
-    onAuthStateChange(fn) { listeners.add(fn); return { data:{ subscription:{ unsubscribe(){ listeners.delete(fn); } } } }; },
-    async getSession() {
-      const token = localStorage.getItem(TOKEN_KEY);
-      if (!token) return { data:{session:null}, error:null };
-      try { const me = await api("/api/me"); currentSession = { access_token:token, user:{...me.user,role:me.role} }; return {data:{session:currentSession},error:null}; }
-      catch { localStorage.removeItem(TOKEN_KEY); return {data:{session:null},error:null}; }
-    },
-    async signInWithPassword({email,password}) { try { return {data:{session:sessionFrom(await api("/api/login",{method:"POST",body:JSON.stringify({email,password})}))},error:null}; } catch(error) { return {data:null,error}; } },
-    async signUp({email,password,options}) { try { const username=(options?.data?.username || email.split("@")[0]).replace(/[^A-Za-z0-9_.]/g,"").slice(0,24).padEnd(3,"usr"); return {data:{session:sessionFrom(await api("/api/register",{method:"POST",body:JSON.stringify({email,password,username,displayName:username})}))},error:null}; } catch(error) { return {data:null,error}; } },
-    async signOut() { localStorage.removeItem(TOKEN_KEY); currentSession=null; listeners.forEach(fn=>fn("SIGNED_OUT",null)); return {error:null}; },
-    async resetPasswordForEmail() { return {data:null,error:new Error("Сброс пароля по email пока не подключён на сервере.")}; },
-    async updateUser() { return {data:null,error:new Error("Смена пароля пока не подключена.")}; },
-    async rpc(name) { if (name === "pulso_delete_me") { try { await api("/api/account",{method:"DELETE"}); return {data:{ok:true},error:null}; } catch(error) { return {data:null,error}; } } return {data:null,error:new Error("Неизвестная операция.")}; }
-  };
-  const sb = { auth, channel(){ return { on(){return this;}, subscribe(){return this;}, track(){}, presenceState(){return {}; } }; }, removeChannel(){}, from: cloudQuery };
-  function cloudQuery(table) {
-    let mode="select", filters={}, payload=null, max=5000;
-    const q={
-      select(){mode="select";return q;}, eq(k,v){filters[k]=v;return q;}, limit(n){max=n;return q;}, order(){return q;},
-      maybeSingle(){return execute(true);}, single(){return execute(true);},
-      upsert(row){mode="upsert";payload=row;return q;}, insert(row){mode="insert";payload=row;return q;},
-      update(row){mode="update";payload=row;return q;}, delete(){mode="delete";return q;}, in(){return q;},
-      then(resolve,reject){return execute(false).then(resolve,reject);}
-    };
-    async function execute(one){
-      try {
-        if(table==="pulso_docs") {
-          if(mode==="upsert") { await api("/api/docs",{method:"PUT",body:JSON.stringify(payload)}); return {data:payload,error:null}; }
-          if(mode==="delete") { await api("/api/docs?path="+encodeURIComponent(filters.path),{method:"DELETE"}); return {data:null,error:null}; }
-          let rows=[];
-          if(filters.parent) rows=await api("/api/collections?name="+encodeURIComponent(filters.parent));
-          else if(filters.path) { const d=await api("/api/docs?path="+encodeURIComponent(filters.path)); rows=d.exists?[{path:d.path,data:d.data}]:[]; }
-          if(one) return {data:rows[0]||null,error:null};
-          return {data:rows.slice(0,max),error:null};
-        }
-        throw new Error("Этот запрос не поддерживается Cloudflare API: "+table);
-      } catch(error) { if(one) return {data:null,error}; throw error; }
-    }
-    return q;
-  }
-  async function init() {
-    sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") askNewPassword(sb); });
-    const { data } = await sb.auth.getSession();
-    if (data.session) start(sb, data.session); else showLogin(sb);
-  }
-  init();
+  const elx = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const hueColor = h => `hsl(${Number(h) || 150} 45% 38%)`;
 
-  function start(sb, session) {
+  function start(session) {
+    currentSession = session;
+    currentUser = session.user;
     resolveReady({ sb, session });
     accountMenu(sb, session);
-    messenger(sb, session);
   }
 
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const hueColor = h => `hsl(${Number(h) || 150} 45% 38%)`;
-  const avatar = p => { const a = el("span", "av", ((p && p.nick) || "?").trim().charAt(0).toUpperCase()); a.style.background = hueColor(p && p.hue); return a; };
-  const when = t => {
-    const d = new Date(t), n = new Date();
-    return d.toDateString() === n.toDateString() ? d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-  };
-
-  // ---------- Меню аккаунта ----------
-  function accountMenu(sb, session) {
-    const b = el("button", "", "Аккаунт"); b.id = "pout";
-    const m = el("div"); m.id = "pmenu"; m.hidden = true;
-    const item = (text, fn, danger) => { const i = el("button", danger ? "d" : "", text); i.onclick = () => { m.hidden = true; fn(); }; m.appendChild(i); };
-    const who = el("div", "who", session.user.email || session.user.phone || ""); m.appendChild(who);
-    item("Правила и конфиденциальность", () => open("legal.html", "_blank"));
-    item("Выйти", async () => { await sb.auth.signOut(); location.reload(); });
+  function accountMenu(_sb, session) {
+    const b = elx("button", "", "Аккаунт"); b.id = "pout";
+    const m = elx("div"); m.id = "pmenu"; m.hidden = true;
+    const who = elx("div", "who", session.user.email || ""); m.appendChild(who);
+    const rules = elx("button", "", "Правила и конфиденциальность");
+    rules.onclick = () => open("legal.html", "_blank");
+    const out = elx("button", "d", "Выйти");
+    out.onclick = async () => { await auth.signOut(); location.reload(); };
+    m.append(rules, out);
     b.onclick = e => { e.stopPropagation(); m.hidden = !m.hidden; };
-    addEventListener("click", e => { if (!m.contains(e.target)) m.hidden = true; });
+    addEventListener("click", e => { if (!m.contains(e.target) && e.target !== b) m.hidden = true; });
     document.body.append(b, m);
   }
 
-  function deleteAccount(sb) {
-    const w = el("div"); w.id = "pz";
-    w.innerHTML = `<form class="c"><div class="k">АККАУНТ</div><h1>Удалить аккаунт?</h1>
-      <p>Удалятся твой профиль, посты, комментарии, лайки, истории, фото и сообщения. Вернуть их будет нельзя.</p>
-      <input name="c" placeholder="Напиши УДАЛИТЬ" autocomplete="off" required>
-      <button class="p dz" type="submit">Удалить навсегда</button><button class="s" type="button">Отмена</button><div class="m"></div></form>`;
+  function showLogin() {
+    const w = document.createElement("div"); w.id = "pz";
+    w.innerHTML = `<div class="c"><div class="k">PULSO</div><h1>Добро пожаловать</h1><p>Войди или создай аккаунт, чтобы попасть в ленту.</p>
+      <form class="f"><input name="e" type="email" placeholder="Почта" autocomplete="email" required>
+      <input name="pw" type="password" placeholder="Пароль (не менее 12 символов)" autocomplete="current-password" minlength="12" required>
+      <button class="p" type="submit">Войти</button><button class="s" type="button" data-a="signup">Создать аккаунт</button>
+      <div class="m" aria-live="polite"></div><p class="lg">Продолжая, ты принимаешь <a href="legal.html#rules" target="_blank">Правила</a> и <a href="legal.html#privacy" target="_blank">Политику конфиденциальности</a>.</p></form></div>`;
     document.body.appendChild(w);
-    const f = w.querySelector("form"), m = w.querySelector(".m");
-    f.querySelector(".s").onclick = () => w.remove();
+    const f = w.querySelector("form"), msg = w.querySelector(".m"), submit = w.querySelector(".p"), signup = w.querySelector('[data-a="signup"]');
+    let mode = "login";
+    signup.onclick = () => { mode = mode === "login" ? "signup" : "login"; submit.textContent = mode === "login" ? "Войти" : "Зарегистрироваться"; signup.textContent = mode === "login" ? "Создать аккаунт" : "У меня уже есть аккаунт"; f.pw.autocomplete = mode === "login" ? "current-password" : "new-password"; };
     f.onsubmit = async e => {
-      e.preventDefault();
-      if (f.c.value.trim().toUpperCase() !== "УДАЛИТЬ") { m.textContent = "Напиши слово УДАЛИТЬ, чтобы подтвердить"; m.className = "m e"; return; }
-      m.textContent = "Удаляю…"; m.className = "m";
-      const { error } = await sb.rpc("pulso_delete_me");
-      if (error) { m.textContent = "Не получилось: " + error.message; m.className = "m e"; return; }
-      await sb.auth.signOut(); location.reload();
+      e.preventDefault(); submit.disabled = signup.disabled = true; msg.textContent = "Секунду…"; msg.className = "m";
+      const creds = { email: f.e.value.trim(), password: f.pw.value };
+      try {
+        const result = mode === "login" ? await auth.signInWithPassword(creds) : await auth.signUp(creds);
+        if (result.error) throw result.error;
+        w.remove(); start(result.data.session);
+      } catch (error) { msg.textContent = error.message || "Не удалось выполнить запрос."; msg.className = "m e"; submit.disabled = signup.disabled = false; }
     };
   }
 
-  // ---------- Личные сообщения ----------
-  function messenger(sb, session) {
-    const me=session.user.id; let users=[], messages=[], peer=null, query="";
-    const fab=el("button"); fab.id="pdmb"; fab.setAttribute("aria-label","Сообщения");
-    fab.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
-    const badge=el("span","bd"); badge.hidden=true; fab.appendChild(badge);
-    const panel=el("div"); panel.id="pdm"; panel.hidden=true; document.body.append(fab,panel);
-    const req=async(path,opts)=>api(path,opts);
-    const head=(title,back)=>{const h=el("div","hd");if(back){const b=el("button","ic","←");b.onclick=back;h.appendChild(b);}h.append(el("h2","",title));const x=el("button","ic","✕");x.onclick=()=>{panel.hidden=true;peer=null;};h.appendChild(x);return h;};
-    async function search(q){ if(q.trim().length<2){users=[];render();return;} users=await req("/api/users?q="+encodeURIComponent(q.trim()));render(); }
-    async function loadThread(){ if(!peer)return; messages=await req("/api/messages?with="+encodeURIComponent(peer.id)); await req("/api/messages/read",{method:"POST",body:JSON.stringify({senderId:peer.id})}); render(); }
-    function render(){
-      panel.replaceChildren();
-      if(peer){ panel.appendChild(head(peer.display_name||peer.username,()=>{peer=null;render();})); const list=el("div","ch"); messages.forEach(m=>{const b=el("div","bb"+(m.sender_id===me?" me":""));b.append(el("span","",m.body),el("time","",when(m.created_at)));list.appendChild(b);});if(!messages.length)list.appendChild(el("p","em","Напиши первое сообщение."));panel.appendChild(list);const f=el("form","in"),t=el("textarea");t.rows=1;t.maxLength=4000;t.placeholder="Сообщение";const send=el("button","p","➤");send.type="submit";f.append(t,send);f.onsubmit=async e=>{e.preventDefault();const body=t.value.trim();if(!body)return;send.disabled=true;try{await req("/api/messages",{method:"POST",body:JSON.stringify({recipientId:peer.id,body})});t.value="";await loadThread();}catch(err){alert(err.message);}finally{send.disabled=false;}};panel.appendChild(f);list.scrollTop=list.scrollHeight;return;}
-      panel.appendChild(head("Сообщения"));const input=el("input");input.placeholder="Найти человека по имени";input.value=query;input.oninput=()=>{query=input.value;search(query).catch(e=>console.warn(e));};panel.appendChild(input);const list=el("div","ls");panel.appendChild(list);
-      users.forEach(u=>{const r=el("button","rw"),a=el("span","av",(u.username||"?").charAt(0).toUpperCase()),tx=el("span","tx");tx.append(el("b","",u.display_name||u.username),el("small","","@"+u.username));r.append(a,tx);r.onclick=async()=>{peer=u;messages=[];render();try{await loadThread();}catch(e){alert(e.message);}};list.appendChild(r);});
-      if(query.length<2)list.appendChild(el("p","em","Введи минимум два символа для поиска."));else if(!users.length)list.appendChild(el("p","em","Пользователей не нашли."));
-    }
-    fab.onclick=()=>{panel.hidden=false;peer=null;query="";users=[];render();};
+  async function boot() {
+    const { data } = await auth.getSession();
+    if (data.session) start(data.session);
+    else showLogin();
   }
 
-  const RU = {
-    "Invalid login credentials": "Неверная почта или пароль",
-    "User already registered": "Такой аккаунт уже есть — нажми «Войти»",
-    "Email not confirmed": "Сначала подтверди почту по ссылке из письма",
-    "Password should be at least 6 characters.": "Пароль должен быть от 6 символов",
-    "Token has expired or is invalid": "Код неверный или устарел",
-    "Signups not allowed for otp": "Сначала создай аккаунт"
-  };
-  const ru = m => RU[m] || (/provider is not enabled|Unsupported provider/i.test(m) ? "Этот способ входа пока не подключён (см. README)"
-    : /rate limit|security purposes/i.test(m) ? "Слишком много попыток — подожди минуту" : m);
-  const ICON = {
-    google: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.7-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.9z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>',
-    apple: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9a4.8 4.8 0 0 0-3.8-2c-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9a5 5 0 0 0-4.2 2.6c-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.6-1-2.6-4.1zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>'
-  };
-
-  function showLogin(sb) {
-    const L = C.login || {};
-    const w = document.createElement("div");
-    w.id = "pz";
-    w.innerHTML = `<div class="c">
-      <div class="k">PULSO</div><h1>Добро пожаловать</h1><p>Войди или создай аккаунт, чтобы попасть в ленту.</p>
-      ${L.google ? `<button class="o" data-p="google">${ICON.google}<span>Продолжить с Google</span></button>` : ""}
-      ${L.apple ? `<button class="o" data-p="apple">${ICON.apple}<span>Продолжить с Apple</span></button>` : ""}
-      ${L.google || L.apple ? `<div class="or"><span>или</span></div>` : ""}
-      ${L.phone ? `<div class="tabs"><button class="t on" data-t="email">Почта</button><button class="t" data-t="phone">Телефон</button></div>` : ""}
-      <form class="f" data-f="email">
-        <input name="e" type="email" placeholder="Почта" autocomplete="email" required>
-        <input name="pw" type="password" placeholder="Пароль (от 12 символов)" autocomplete="current-password" minlength="12" required>
-        <button class="p" type="submit">Войти</button>
-        <button class="s" type="button" data-a="signup">Создать аккаунт</button>
-        <button class="l" type="button" data-a="forgot">Забыл пароль?</button>
-      </form>
-      <form class="f" data-f="phone" hidden>
-        <input name="ph" type="tel" placeholder="Телефон, например +49 151 2345678" autocomplete="tel" required>
-        <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Код из SMS" hidden>
-        <button class="p" type="submit">Получить код</button>
-      </form>
-      <div class="m" aria-live="polite"></div>
-      <p class="lg">Продолжая, ты принимаешь <a href="legal.html#rules" target="_blank">Правила</a> и <a href="legal.html#privacy" target="_blank">Политику конфиденциальности</a>.</p></div>`;
-    document.body.appendChild(w);
-    const $ = s => w.querySelector(s), msg = $(".m");
-    const say = (t, err) => { msg.textContent = t; msg.className = "m" + (err ? " e" : ""); };
-    const busy = v => w.querySelectorAll("button").forEach(x => (x.disabled = v));
-    const done = session => { w.remove(); start(sb, session); };
-    const run = async (fn, okText) => {
-      busy(true); say("Секунду…");
-      try { const { data, error } = await fn(); if (error) throw error; busy(false); say(okText || ""); return data; }
-      catch (e) { busy(false); say(ru(e.message || String(e)), true); return null; }
-    };
-    const back = location.origin + location.pathname;
-
-    w.querySelectorAll(".o").forEach(b => b.onclick = () =>
-      run(() => sb.auth.signInWithOAuth({ provider: b.dataset.p, options: { redirectTo: back } }), "Открываю вход…"));
-
-    w.querySelectorAll(".t").forEach(b => b.onclick = () => {
-      w.querySelectorAll(".t").forEach(x => x.classList.toggle("on", x === b));
-      w.querySelectorAll(".f").forEach(f => (f.hidden = f.dataset.f !== b.dataset.t));
-      say("");
-    });
-
-    const ef = $('[data-f="email"]');
-    const creds = () => ({ email: ef.e.value.trim(), password: ef.pw.value });
-    ef.onsubmit = async e => {
-      e.preventDefault();
-      const d = await run(() => sb.auth.signInWithPassword(creds()));
-      if (d && d.session) done(d.session);
-    };
-    $('[data-a="signup"]').onclick = async () => {
-      if (!ef.reportValidity()) return;
-      const d = await run(() => sb.auth.signUp({ ...creds(), options: { emailRedirectTo: back } }));
-      if (!d) return;
-      if (d.session) done(d.session);
-      else say("Готово! Открой письмо на почте, подтверди адрес и возвращайся.");
-    };
-    $('[data-a="forgot"]').onclick = async () => {
-      if (!ef.e.reportValidity()) return;
-      await run(() => sb.auth.resetPasswordForEmail(ef.e.value.trim(), { redirectTo: back }),
-        "Письмо для сброса пароля отправлено. Открой ссылку из него.");
-    };
-
-    const pf = $('[data-f="phone"]');
-    const phone = () => "+" + pf.ph.value.replace(/\D/g, "");
-    pf.onsubmit = async e => {
-      e.preventDefault();
-      if (pf.code.hidden) {
-        const d = await run(() => sb.auth.signInWithOtp({ phone: phone() }), "Мы отправили SMS с кодом.");
-        if (d) { pf.code.hidden = false; pf.code.required = true; pf.code.focus(); pf.querySelector(".p").textContent = "Войти"; }
-      } else {
-        const d = await run(() => sb.auth.verifyOtp({ phone: phone(), token: pf.code.value.trim(), type: "sms" }));
-        if (d && d.session) done(d.session);
-      }
-    };
-  }
-
-  // Ссылка «сбросить пароль» из письма: спросить новый пароль
-  function askNewPassword(sb) {
-    const w = document.createElement("div");
-    w.id = "pz";
-    w.innerHTML = `<form class="c"><div class="k">PULSO</div><h1>Новый пароль</h1><p>Придумай новый пароль для входа.</p>
-      <input name="pw" type="password" placeholder="Новый пароль (от 6 символов)" autocomplete="new-password" minlength="6" required>
-      <button class="p" type="submit">Сохранить</button><div class="m"></div></form>`;
-    document.body.appendChild(w);
-    const f = w.querySelector("form"), m = w.querySelector(".m");
-    f.onsubmit = async e => {
-      e.preventDefault();
-      const { error } = await sb.auth.updateUser({ password: f.pw.value });
-      if (error) { m.textContent = ru(error.message); m.className = "m e"; return; }
-      w.remove();
-    };
-  }
-
-  // --- База: те же вызовы, что у базы Claude, но поверх таблицы pulso_docs ---
   const T = "pulso_docs";
-  const parentOf = p => p.split("/").slice(0, -1).join("/");
-  const snapDoc = row => ({ exists: !!row, id: row ? row.path.split("/").pop() : null, data: () => (row ? row.data : undefined) });
-  let chan = 0;
-
-  function makeDb(sb) {
+  const snapDoc = row => ({ exists: !!row, id: row ? row.path.split("/").pop() : null, data: () => row ? row.data : undefined });
+  function makeDb() {
     const doc = path => ({
-      async get() { const { data } = await sb.from(T).select("path,data").eq("path", path).maybeSingle(); return snapDoc(data); },
-      async set(d) {
-        const { error } = await sb.from(T).upsert({ path, parent: parentOf(path), data: d, updated_at: new Date().toISOString() });
-        if (error) throw error;
+      async get() {
+        const d = await request("/api/docs?path=" + encodeURIComponent(path));
+        return snapDoc(d.exists ? { path: d.path, data: d.data } : null);
       },
-      async delete() { const { error } = await sb.from(T).delete().eq("path", path); if (error) throw error; },
+      async set(data) {
+        await request("/api/docs", { method: "PUT", body: JSON.stringify({ path, data }) });
+      },
+      async delete() {
+        await request("/api/docs?path=" + encodeURIComponent(path), { method: "DELETE" });
+      },
       onSnapshot(fn, onErr) {
-        let alive = true, last = "__initial__";
-        const poll = async () => { try { const snap = await this.get(); const value = snap.exists ? JSON.stringify(snap.data()) : "__missing__"; if (value !== last) { last = value; if (alive) fn(snap); } } catch (e) { if (onErr) onErr(e); } };
-        poll(); const timer = setInterval(poll, 6000);
+        let alive = true, last = "";
+        const poll = async () => {
+          try {
+            const snap = await this.get();
+            const value = snap.exists ? JSON.stringify(snap.data()) : "";
+            if (alive && value !== last) { last = value; fn(snap); }
+          } catch (e) { if (alive && onErr) onErr(e); }
+        };
+        poll();
+        const timer = setInterval(poll, 5000);
         return () => { alive = false; clearInterval(timer); };
       }
     });
     const collection = name => ({
       doc: id => doc(name + "/" + id),
       onSnapshot(fn, onErr) {
-        let alive = true, last = "__initial__";
-        const poll = async () => { try { const { data, error } = await sb.from(T).select("path,data").eq("parent", name).limit(5000); if (error) throw error; const value = JSON.stringify(data); if (value !== last) { last = value; if (alive) fn({ docs: data.map(snapDoc), size: data.length, empty: !data.length }); } } catch (e) { if (onErr) onErr(e); } };
-        poll(); const timer = setInterval(poll, 6000);
+        let alive = true, last = "";
+        const poll = async () => {
+          try {
+            const rows = await request("/api/collections?name=" + encodeURIComponent(name));
+            const value = JSON.stringify(rows);
+            if (alive && value !== last) {
+              last = value;
+              const docs = rows.map(r => snapDoc({ path: r.path, data: r.data }));
+              fn({ docs, size: docs.length, empty: !docs.length });
+            }
+          } catch (e) { if (alive && onErr) onErr(e); }
+        };
+        poll();
+        const timer = setInterval(poll, 7000);
         return () => { alive = false; clearInterval(timer); };
       }
     });
@@ -376,24 +285,14 @@ button,input,textarea,select{color:inherit}
   }
 
   function makeUser({ session }) {
-    const u = session.user;
-    const owner = u.role === "owner";
+    const u = session.user || {};
+    const role = u.role || "user";
     return Object.freeze({
-      id: async () => u.id, isOwner: async () => owner, canEdit: async () => owner,
-      can: async () => true, me: async () => ({ id: u.id, name: "", guest: false })
-    });
-  }
-
-  function makeRoom({ sb, session }) {
-    const ch = sb.channel("pulso-room", { config: { presence: { key: session.user.id } } });
-    let state = { here: true }, joined = false; const subs = new Set();
-    const peers = () => Object.entries(ch.presenceState()).map(([id]) => ({ id, kind: "viewer", you: id === session.user.id }));
-    ch.on("presence", { event: "sync" }, () => subs.forEach(f => f({ peers: peers() })))
-      .subscribe(s => { if (s === "SUBSCRIBED") { joined = true; ch.track(state); } });
-    return Object.freeze({
-      presence(p) { state = { ...state, ...p }; if (joined) ch.track(state); },
-      onPeers(fn) { subs.add(fn); return () => subs.delete(fn); },
-      emit() {}, on() { return () => {}; }
+      id: async () => u.id,
+      isOwner: async () => role === "owner",
+      canEdit: async () => role === "owner",
+      can: async () => true,
+      me: async () => ({ id: u.id, name: u.email || "", guest: false })
     });
   }
 
@@ -402,14 +301,22 @@ button,input,textarea,select{color:inherit}
     use(name) {
       if (!cache[name]) cache[name] = ready.then(r => {
         if (!r) return null;
-        if (name === "db") return makeDb(r.sb);
+        if (name === "db") return makeDb();
         if (name === "user") return makeUser(r);
-        if (name === "room") return makeRoom(r);
+        if (name === "room") return { presence() {}, onPeers(fn) { fn({ peers: [] }); return () => {}; }, emit() {}, on() { return () => {}; } };
         return null;
       });
       return cache[name];
     }
   };
+
+  boot().catch(error => {
+    console.error("PULSO startup error:", error);
+    const msg = document.createElement("div");
+    msg.style.cssText = "position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;background:#11150F;color:#FF7891;font:14px system-ui;text-align:center";
+    msg.textContent = "Не удалось запустить PULSO: " + (error.message || error);
+    document.body.appendChild(msg);
+  });
 })();
 </script>
 <script>(()=>{var y1=Object.create;var Bf=Object.defineProperty;var x1=Object.getOwnPropertyDescriptor;var S1=Object.getOwnPropertyNames;var z1=Object.getPrototypeOf,N1=Object.prototype.hasOwnProperty;var qe=(t,e)=>()=>{try{return e||t((e={exports:{}}).exports,e),e.exports}catch(a){throw e=0,a}};var E1=(t,e,a,l)=>{if(e&&typeof e=="object"||typeof e=="function")for(let n of S1(e))!N1.call(t,n)&&n!==a&&Bf(t,n,{get:()=>e[n],enumerable:!(l=x1(e,n))||l.enumerable});return t};var Y=(t,e,a)=>(a=t!=null?y1(z1(t)):{},E1(e||!t||!t.__esModule?Bf(a,"default",{value:t,enumerable:!0}):a,t));var Kf=qe(X=>{"use strict";var Uc=Symbol.for("react.transitional.element"),A1=Symbol.for("react.portal"),M1=Symbol.for("react.fragment"),T1=Symbol.for("react.strict_mode"),O1=Symbol.for("react.profiler"),w1=Symbol.for("react.consumer"),C1=Symbol.for("react.context"),D1=Symbol.for("react.forward_ref"),_1=Symbol.for("react.suspense"),U1=Symbol.for("react.memo"),jf=Symbol.for("react.lazy"),H1=Symbol.for("react.activity"),Lf=Symbol.iterator;function R1(t){return t===null||typeof t!="object"?null:(t=Lf&&t[Lf]||t["@@iterator"],typeof t=="function"?t:null)}var Gf={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},Xf=Object.assign,Qf={};function El(t,e,a){this.props=t,this.context=e,this.refs=Qf,this.updater=a||Gf}El.prototype.isReactComponent={};El.prototype.setState=function(t,e){if(typeof t!="object"&&typeof t!="function"&&t!=null)throw Error("takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,t,e,"setState")};El.prototype.forceUpdate=function(t){this.updater.enqueueForceUpdate(this,t,"forceUpdate")};function Zf(){}Zf.prototype=El.prototype;function Hc(t,e,a){this.props=t,this.context=e,this.refs=Qf,this.updater=a||Gf}var Rc=Hc.prototype=new Zf;Rc.constructor=Hc;Xf(Rc,El.prototype);Rc.isPureReactComponent=!0;var qf=Array.isArray;function _c(){}var pt={H:null,A:null,T:null,S:null},Vf=Object.prototype.hasOwnProperty;function Bc(t,e,a){var l=a.ref;return{$$typeof:Uc,type:t,key:e,ref:l!==void 0?l:null,props:a}}function B1(t,e){return Bc(t.type,e,t.props)}function Lc(t){return typeof t=="object"&&t!==null&&t.$$typeof===Uc}function L1(t){var e={"=":"=0",":":"=2"};return"$"+t.replace(/[=:]/g,function(a){return e[a]})}var kf=/\/+/g;function Dc(t,e){return typeof t=="object"&&t!==null&&t.key!=null?L1(""+t.key):e.toString(36)}function q1(t){switch(t.status){case"fulfilled":return t.value;case"rejected":throw t.reason;default:switch(typeof t.status=="string"?t.then(_c,_c):(t.status="pending",t.then(function(e){t.status==="pending"&&(t.status="fulfilled",t.value=e)},function(e){t.status==="pending"&&(t.status="rejected",t.reason=e)})),t.status){case"fulfilled":return t.value;case"rejected":throw t.reason}}throw t}function Nl(t,e,a,l,n){var i=typeof t;(i==="undefined"||i==="boolean")&&(t=null);var u=!1;if(t===null)u=!0;else switch(i){case"bigint":case"string":case"number":u=!0;break;case"object":switch(t.$$typeof){case Uc:case A1:u=!0;break;case jf:return u=t._init,Nl(u(t._payload),e,a,l,n)}}if(u)return n=n(t),u=l===""?"."+Dc(t,0):l,qf(n)?(a="",u!=null&&(a=u.replace(kf,"$&/")+"/"),Nl(n,e,a,"",function(r){return r})):n!=null&&(Lc(n)&&(n=B1(n,a+(n.key==null||t&&t.key===n.key?"":(""+n.key).replace(kf,"$&/")+"/")+u)),e.push(n)),1;u=0;var c=l===""?".":l+":";if(qf(t))for(var o=0;o<t.length;o++)l=t[o],i=c+Dc(l,o),u+=Nl(l,e,a,i,n);else if(o=R1(t),typeof o=="function")for(t=o.call(t),o=0;!(l=t.next()).done;)l=l.value,i=c+Dc(l,o++),u+=Nl(l,e,a,i,n);else if(i==="object"){if(typeof t.then=="function")return Nl(q1(t),e,a,l,n);throw e=String(t),Error("Objects are not valid as a React child (found: "+(e==="[object Object]"?"object with keys {"+Object.keys(t).join(", ")+"}":e)+"). If you meant to render a collection of children, use an array instead.")}return u}function ji(t,e,a){if(t==null)return t;var l=[],n=0;return Nl(t,l,"","",function(i){return e.call(a,i,n++)}),l}function k1(t){if(t._status===-1){var e=t._result;e=e(),e.then(function(a){(t._status===0||t._status===-1)&&(t._status=1,t._result=a)},function(a){(t._status===0||t._status===-1)&&(t._status=2,t._result=a)}),t._status===-1&&(t._status=0,t._result=e)}if(t._status===1)return t._result.default;throw t._result}var Yf=typeof reportError=="function"?reportError:function(t){if(typeof window=="object"&&typeof window.ErrorEvent=="function"){var e=new window.ErrorEvent("error",{bubbles:!0,cancelable:!0,message:typeof t=="object"&&t!==null&&typeof t.message=="string"?String(t.message):String(t),error:t});if(!window.dispatchEvent(e))return}else if(typeof process=="object"&&typeof process.emit=="function"){process.emit("uncaughtException",t);return}console.error(t)},Y1={map:ji,forEach:function(t,e,a){ji(t,function(){e.apply(this,arguments)},a)},count:function(t){var e=0;return ji(t,function(){e++}),e},toArray:function(t){return ji(t,function(e){return e})||[]},only:function(t){if(!Lc(t))throw Error("React.Children.only expected to receive a single React element child.");return t}};X.Activity=H1;X.Children=Y1;X.Component=El;X.Fragment=M1;X.Profiler=O1;X.PureComponent=Hc;X.StrictMode=T1;X.Suspense=_1;X.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=pt;X.__COMPILER_RUNTIME={__proto__:null,c:function(t){return pt.H.useMemoCache(t)}};X.cache=function(t){return function(){return t.apply(null,arguments)}};X.cacheSignal=function(){return null};X.cloneElement=function(t,e,a){if(t==null)throw Error("The argument must be a React element, but you passed "+t+".");var l=Xf({},t.props),n=t.key;if(e!=null)for(i in e.key!==void 0&&(n=""+e.key),e)!Vf.call(e,i)||i==="key"||i==="__self"||i==="__source"||i==="ref"&&e.ref===void 0||(l[i]=e[i]);var i=arguments.length-2;if(i===1)l.children=a;else if(1<i){for(var u=Array(i),c=0;c<i;c++)u[c]=arguments[c+2];l.children=u}return Bc(t.type,n,l)};X.createContext=function(t){return t={$$typeof:C1,_currentValue:t,_currentValue2:t,_threadCount:0,Provider:null,Consumer:null},t.Provider=t,t.Consumer={$$typeof:w1,_context:t},t};X.createElement=function(t,e,a){var l,n={},i=null;if(e!=null)for(l in e.key!==void 0&&(i=""+e.key),e)Vf.call(e,l)&&l!=="key"&&l!=="__self"&&l!=="__source"&&(n[l]=e[l]);var u=arguments.length-2;if(u===1)n.children=a;else if(1<u){for(var c=Array(u),o=0;o<u;o++)c[o]=arguments[o+2];n.children=c}if(t&&t.defaultProps)for(l in u=t.defaultProps,u)n[l]===void 0&&(n[l]=u[l]);return Bc(t,i,n)};X.createRef=function(){return{current:null}};X.forwardRef=function(t){return{$$typeof:D1,render:t}};X.isValidElement=Lc;X.lazy=function(t){return{$$typeof:jf,_payload:{_status:-1,_result:t},_init:k1}};X.memo=function(t,e){return{$$typeof:U1,type:t,compare:e===void 0?null:e}};X.startTransition=function(t){var e=pt.T,a={};pt.T=a;try{var l=t(),n=pt.S;n!==null&&n(a,l),typeof l=="object"&&l!==null&&typeof l.then=="function"&&l.then(_c,Yf)}catch(i){Yf(i)}finally{e!==null&&a.types!==null&&(e.types=a.types),pt.T=e}};X.unstable_useCacheRefresh=function(){return pt.H.useCacheRefresh()};X.use=function(t){return pt.H.use(t)};X.useActionState=function(t,e,a){return pt.H.useActionState(t,e,a)};X.useCallback=function(t,e){return pt.H.useCallback(t,e)};X.useContext=function(t){return pt.H.useContext(t)};X.useDebugValue=function(){};X.useDeferredValue=function(t,e){return pt.H.useDeferredValue(t,e)};X.useEffect=function(t,e){return pt.H.useEffect(t,e)};X.useEffectEvent=function(t){return pt.H.useEffectEvent(t)};X.useId=function(){return pt.H.useId()};X.useImperativeHandle=function(t,e,a){return pt.H.useImperativeHandle(t,e,a)};X.useInsertionEffect=function(t,e){return pt.H.useInsertionEffect(t,e)};X.useLayoutEffect=function(t,e){return pt.H.useLayoutEffect(t,e)};X.useMemo=function(t,e){return pt.H.useMemo(t,e)};X.useOptimistic=function(t,e){return pt.H.useOptimistic(t,e)};X.useReducer=function(t,e,a){return pt.H.useReducer(t,e,a)};X.useRef=function(t){return pt.H.useRef(t)};X.useState=function(t){return pt.H.useState(t)};X.useSyncExternalStore=function(t,e,a){return pt.H.useSyncExternalStore(t,e,a)};X.useTransition=function(){return pt.H.useTransition()};X.version="19.2.8"});var Rt=qe((Rv,Jf)=>{"use strict";Jf.exports=Kf()});var nr=qe(xt=>{"use strict";function jc(t,e){var a=t.length;t.push(e);t:for(;0<a;){var l=a-1>>>1,n=t[l];if(0<Gi(n,e))t[l]=e,t[a]=n,a=l;else break t}}function ke(t){return t.length===0?null:t[0]}function Qi(t){if(t.length===0)return null;var e=t[0],a=t.pop();if(a!==e){t[0]=a;t:for(var l=0,n=t.length,i=n>>>1;l<i;){var u=2*(l+1)-1,c=t[u],o=u+1,r=t[o];if(0>Gi(c,a))o<n&&0>Gi(r,c)?(t[l]=r,t[o]=a,l=o):(t[l]=c,t[u]=a,l=u);else if(o<n&&0>Gi(r,a))t[l]=r,t[o]=a,l=o;else break t}}return e}function Gi(t,e){var a=t.sortIndex-e.sortIndex;return a!==0?a:t.id-e.id}xt.unstable_now=void 0;typeof performance=="object"&&typeof performance.now=="function"?($f=performance,xt.unstable_now=function(){return $f.now()}):(qc=Date,Wf=qc.now(),xt.unstable_now=function(){return qc.now()-Wf});var $f,qc,Wf,Je=[],ga=[],j1=1,ze=null,Jt=3,Gc=!1,Cn=!1,Dn=!1,Xc=!1,Pf=typeof setTimeout=="function"?setTimeout:null,tr=typeof clearTimeout=="function"?clearTimeout:null,Ff=typeof setImmediate!="undefined"?setImmediate:null;function Xi(t){for(var e=ke(ga);e!==null;){if(e.callback===null)Qi(ga);else if(e.startTime<=t)Qi(ga),e.sortIndex=e.expirationTime,jc(Je,e);else break;e=ke(ga)}}function Qc(t){if(Dn=!1,Xi(t),!Cn)if(ke(Je)!==null)Cn=!0,Ml||(Ml=!0,Al());else{var e=ke(ga);e!==null&&Zc(Qc,e.startTime-t)}}var Ml=!1,_n=-1,er=5,ar=-1;function lr(){return Xc?!0:!(xt.unstable_now()-ar<er)}function kc(){if(Xc=!1,Ml){var t=xt.unstable_now();ar=t;var e=!0;try{t:{Cn=!1,Dn&&(Dn=!1,tr(_n),_n=-1),Gc=!0;var a=Jt;try{e:{for(Xi(t),ze=ke(Je);ze!==null&&!(ze.expirationTime>t&&lr());){var l=ze.callback;if(typeof l=="function"){ze.callback=null,Jt=ze.priorityLevel;var n=l(ze.expirationTime<=t);if(t=xt.unstable_now(),typeof n=="function"){ze.callback=n,Xi(t),e=!0;break e}ze===ke(Je)&&Qi(Je),Xi(t)}else Qi(Je);ze=ke(Je)}if(ze!==null)e=!0;else{var i=ke(ga);i!==null&&Zc(Qc,i.startTime-t),e=!1}}break t}finally{ze=null,Jt=a,Gc=!1}e=void 0}}finally{e?Al():Ml=!1}}}var Al;typeof Ff=="function"?Al=function(){Ff(kc)}:typeof MessageChannel!="undefined"?(Yc=new MessageChannel,If=Yc.port2,Yc.port1.onmessage=kc,Al=function(){If.postMessage(null)}):Al=function(){Pf(kc,0)};var Yc,If;function Zc(t,e){_n=Pf(function(){t(xt.unstable_now())},e)}xt.unstable_IdlePriority=5;xt.unstable_ImmediatePriority=1;xt.unstable_LowPriority=4;xt.unstable_NormalPriority=3;xt.unstable_Profiling=null;xt.unstable_UserBlockingPriority=2;xt.unstable_cancelCallback=function(t){t.callback=null};xt.unstable_forceFrameRate=function(t){0>t||125<t?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):er=0<t?Math.floor(1e3/t):5};xt.unstable_getCurrentPriorityLevel=function(){return Jt};xt.unstable_next=function(t){switch(Jt){case 1:case 2:case 3:var e=3;break;default:e=Jt}var a=Jt;Jt=e;try{return t()}finally{Jt=a}};xt.unstable_requestPaint=function(){Xc=!0};xt.unstable_runWithPriority=function(t,e){switch(t){case 1:case 2:case 3:case 4:case 5:break;default:t=3}var a=Jt;Jt=t;try{return e()}finally{Jt=a}};xt.unstable_scheduleCallback=function(t,e,a){var l=xt.unstable_now();switch(typeof a=="object"&&a!==null?(a=a.delay,a=typeof a=="number"&&0<a?l+a:l):a=l,t){case 1:var n=-1;break;case 2:n=250;break;case 5:n=1073741823;break;case 4:n=1e4;break;default:n=5e3}return n=a+n,t={id:j1++,callback:e,priorityLevel:t,startTime:a,expirationTime:n,sortIndex:-1},a>l?(t.sortIndex=a,jc(ga,t),ke(Je)===null&&t===ke(ga)&&(Dn?(tr(_n),_n=-1):Dn=!0,Zc(Qc,a-l))):(t.sortIndex=n,jc(Je,t),Cn||Gc||(Cn=!0,Ml||(Ml=!0,Al()))),t};xt.unstable_shouldYield=lr;xt.unstable_wrapCallback=function(t){var e=Jt;return function(){var a=Jt;Jt=e;try{return t.apply(this,arguments)}finally{Jt=a}}}});var ur=qe((Lv,ir)=>{"use strict";ir.exports=nr()});var or=qe(Wt=>{"use strict";var G1=Rt();function cr(t){var e="https://react.dev/errors/"+t;if(1<arguments.length){e+="?args[]="+encodeURIComponent(arguments[1]);for(var a=2;a<arguments.length;a++)e+="&args[]="+encodeURIComponent(arguments[a])}return"Minified React error #"+t+"; visit "+e+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function va(){}var $t={d:{f:va,r:function(){throw Error(cr(522))},D:va,C:va,L:va,m:va,X:va,S:va,M:va},p:0,findDOMNode:null},X1=Symbol.for("react.portal");function Q1(t,e,a){var l=3<arguments.length&&arguments[3]!==void 0?arguments[3]:null;return{$$typeof:X1,key:l==null?null:""+l,children:t,containerInfo:e,implementation:a}}var Un=G1.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;function Zi(t,e){if(t==="font")return"";if(typeof e=="string")return e==="use-credentials"?e:""}Wt.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=$t;Wt.createPortal=function(t,e){var a=2<arguments.length&&arguments[2]!==void 0?arguments[2]:null;if(!e||e.nodeType!==1&&e.nodeType!==9&&e.nodeType!==11)throw Error(cr(299));return Q1(t,e,null,a)};Wt.flushSync=function(t){var e=Un.T,a=$t.p;try{if(Un.T=null,$t.p=2,t)return t()}finally{Un.T=e,$t.p=a,$t.d.f()}};Wt.preconnect=function(t,e){typeof t=="string"&&(e?(e=e.crossOrigin,e=typeof e=="string"?e==="use-credentials"?e:"":void 0):e=null,$t.d.C(t,e))};Wt.prefetchDNS=function(t){typeof t=="string"&&$t.d.D(t)};Wt.preinit=function(t,e){if(typeof t=="string"&&e&&typeof e.as=="string"){var a=e.as,l=Zi(a,e.crossOrigin),n=typeof e.integrity=="string"?e.integrity:void 0,i=typeof e.fetchPriority=="string"?e.fetchPriority:void 0;a==="style"?$t.d.S(t,typeof e.precedence=="string"?e.precedence:void 0,{crossOrigin:l,integrity:n,fetchPriority:i}):a==="script"&&$t.d.X(t,{crossOrigin:l,integrity:n,fetchPriority:i,nonce:typeof e.nonce=="string"?e.nonce:void 0})}};Wt.preinitModule=function(t,e){if(typeof t=="string")if(typeof e=="object"&&e!==null){if(e.as==null||e.as==="script"){var a=Zi(e.as,e.crossOrigin);$t.d.M(t,{crossOrigin:a,integrity:typeof e.integrity=="string"?e.integrity:void 0,nonce:typeof e.nonce=="string"?e.nonce:void 0})}}else e==null&&$t.d.M(t)};Wt.preload=function(t,e){if(typeof t=="string"&&typeof e=="object"&&e!==null&&typeof e.as=="string"){var a=e.as,l=Zi(a,e.crossOrigin);$t.d.L(t,a,{crossOrigin:l,integrity:typeof e.integrity=="string"?e.integrity:void 0,nonce:typeof e.nonce=="string"?e.nonce:void 0,type:typeof e.type=="string"?e.type:void 0,fetchPriority:typeof e.fetchPriority=="string"?e.fetchPriority:void 0,referrerPolicy:typeof e.referrerPolicy=="string"?e.referrerPolicy:void 0,imageSrcSet:typeof e.imageSrcSet=="string"?e.imageSrcSet:void 0,imageSizes:typeof e.imageSizes=="string"?e.imageSizes:void 0,media:typeof e.media=="string"?e.media:void 0})}};Wt.preloadModule=function(t,e){if(typeof t=="string")if(e){var a=Zi(e.as,e.crossOrigin);$t.d.m(t,{as:typeof e.as=="string"&&e.as!=="script"?e.as:void 0,crossOrigin:a,integrity:typeof e.integrity=="string"?e.integrity:void 0})}else $t.d.m(t)};Wt.requestFormReset=function(t){$t.d.r(t)};Wt.unstable_batchedUpdates=function(t,e){return t(e)};Wt.useFormState=function(t,e,a){return Un.H.useFormState(t,e,a)};Wt.useFormStatus=function(){return Un.H.useHostTransitionStatus()};Wt.version="19.2.8"});var rr=qe((kv,fr)=>{"use strict";function sr(){if(!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__=="undefined"||typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE!="function"))try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(sr)}catch(t){console.error(t)}}sr(),fr.exports=or()});var Np=qe(gc=>{"use strict";var _t=ur(),Ld=Rt(),Z1=rr();function y(t){var e="https://react.dev/errors/"+t;if(1<arguments.length){e+="?args[]="+encodeURIComponent(arguments[1]);for(var a=2;a<arguments.length;a++)e+="&args[]="+encodeURIComponent(arguments[a])}return"Minified React error #"+t+"; visit "+e+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function qd(t){return!(!t||t.nodeType!==1&&t.nodeType!==9&&t.nodeType!==11)}function yi(t){var e=t,a=t;if(t.alternate)for(;e.return;)e=e.return;else{t=e;do e=t,(e.flags&4098)!==0&&(a=e.return),t=e.return;while(t)}return e.tag===3?a:null}function kd(t){if(t.tag===13){var e=t.memoizedState;if(e===null&&(t=t.alternate,t!==null&&(e=t.memoizedState)),e!==null)return e.dehydrated}return null}function Yd(t){if(t.tag===31){var e=t.memoizedState;if(e===null&&(t=t.alternate,t!==null&&(e=t.memoizedState)),e!==null)return e.dehydrated}return null}function dr(t){if(yi(t)!==t)throw Error(y(188))}function V1(t){var e=t.alternate;if(!e){if(e=yi(t),e===null)throw Error(y(188));return e!==t?null:t}for(var a=t,l=e;;){var n=a.return;if(n===null)break;var i=n.alternate;if(i===null){if(l=n.return,l!==null){a=l;continue}break}if(n.child===i.child){for(i=n.child;i;){if(i===a)return dr(n),t;if(i===l)return dr(n),e;i=i.sibling}throw Error(y(188))}if(a.return!==l.return)a=n,l=i;else{for(var u=!1,c=n.child;c;){if(c===a){u=!0,a=n,l=i;break}if(c===l){u=!0,l=n,a=i;break}c=c.sibling}if(!u){for(c=i.child;c;){if(c===a){u=!0,a=i,l=n;break}if(c===l){u=!0,l=i,a=n;break}c=c.sibling}if(!u)throw Error(y(189))}}if(a.alternate!==l)throw Error(y(190))}if(a.tag!==3)throw Error(y(188));return a.stateNode.current===a?t:e}function jd(t){var e=t.tag;if(e===5||e===26||e===27||e===6)return t;for(t=t.child;t!==null;){if(e=jd(t),e!==null)return e;t=t.sibling}return null}var vt=Object.assign,K1=Symbol.for("react.element"),Vi=Symbol.for("react.transitional.element"),jn=Symbol.for("react.portal"),_l=Symbol.for("react.fragment"),Gd=Symbol.for("react.strict_mode"),Mo=Symbol.for("react.profiler"),Xd=Symbol.for("react.consumer"),aa=Symbol.for("react.context"),Ss=Symbol.for("react.forward_ref"),To=Symbol.for("react.suspense"),Oo=Symbol.for("react.suspense_list"),zs=Symbol.for("react.memo"),ba=Symbol.for("react.lazy"),wo=Symbol.for("react.activity"),J1=Symbol.for("react.memo_cache_sentinel"),mr=Symbol.iterator;function Hn(t){return t===null||typeof t!="object"?null:(t=mr&&t[mr]||t["@@iterator"],typeof t=="function"?t:null)}var $1=Symbol.for("react.client.reference");function Co(t){if(t==null)return null;if(typeof t=="function")return t.$$typeof===$1?null:t.displayName||t.name||null;if(typeof t=="string")return t;switch(t){case _l:return"Fragment";case Mo:return"Profiler";case Gd:return"StrictMode";case To:return"Suspense";case Oo:return"SuspenseList";case wo:return"Activity"}if(typeof t=="object")switch(t.$$typeof){case jn:return"Portal";case aa:return t.displayName||"Context";case Xd:return(t._context.displayName||"Context")+".Consumer";case Ss:var e=t.render;return t=t.displayName,t||(t=e.displayName||e.name||"",t=t!==""?"ForwardRef("+t+")":"ForwardRef"),t;case zs:return e=t.displayName||null,e!==null?e:Co(t.type)||"Memo";case ba:e=t._payload,t=t._init;try{return Co(t(e))}catch{}}return null}var Gn=Array.isArray,q=Ld.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,et=Z1.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,Pa={pending:!1,data:null,method:null,action:null},Do=[],Ul=-1;function Qe(t){return{current:t}}function qt(t){0>Ul||(t.current=Do[Ul],Do[Ul]=null,Ul--)}function mt(t,e){Ul++,Do[Ul]=t.current,t.current=e}var Xe=Qe(null),ii=Qe(null),wa=Qe(null),Au=Qe(null);function Mu(t,e){switch(mt(wa,e),mt(ii,t),mt(Xe,null),e.nodeType){case 9:case 11:t=(t=e.documentElement)&&(t=t.namespaceURI)?xd(t):0;break;default:if(t=e.tagName,e=e.namespaceURI)e=xd(e),t=sp(e,t);else switch(t){case"svg":t=1;break;case"math":t=2;break;default:t=0}}qt(Xe),mt(Xe,t)}function Fl(){qt(Xe),qt(ii),qt(wa)}function _o(t){t.memoizedState!==null&&mt(Au,t);var e=Xe.current,a=sp(e,t.type);e!==a&&(mt(ii,t),mt(Xe,a))}function Tu(t){ii.current===t&&(qt(Xe),qt(ii)),Au.current===t&&(qt(Au),gi._currentValue=Pa)}var Vc,pr;function $a(t){if(Vc===void 0)try{throw Error()}catch(a){var e=a.stack.trim().match(/\n( *(at )?)/);Vc=e&&e[1]||"",pr=-1<a.stack.indexOf(`
