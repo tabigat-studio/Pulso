@@ -1,0 +1,24 @@
+name = "pulso"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# ВАЖНО: впиши database_id своей базы pulso-db (Cloudflare -> D1 -> pulso-db -> Database ID).
+# Две привязки к одной базе оставлены специально: Worker принимает любую из них.
+[[d1_databases]]
+binding = "DB"
+database_name = "pulso-db"
+database_id = "ВПИШИ-DATABASE-ID"
+migrations_dir = "migrations"
+
+[[d1_databases]]
+binding = "PULSO_DB"
+database_name = "pulso-db"
+database_id = "ВПИШИ-DATABASE-ID"
+migrations_dir = "migrations"
+
+[vars]
+OWNER_EMAIL = "malyuskinyt@gmail.com"
+ALLOWED_ORIGINS = "https://tabigat-studio.github.io"
+# Для писем с кодом (по желанию): MAIL_FROM = "PULSO <noreply@твой-домен.ru>"
+# Секреты задаются командами wrangler secret put (в файл их не пишем):
+#   SESSION_SECRET, RESEND_API_KEY, OWNER_SETUP_CODE
