@@ -7,28 +7,21 @@
 <div id="root"></div>
 <script>
 /* ===== НАСТРОЙКИ PULSO =====
-   Заполни, чтобы Пульсо работала на своём сайте через Supabase.
-   Для публичной работы укажи Supabase URL, anon key и email владельца. Без Supabase доступен только локальный предпросмотр. */
+   Здесь нет секретов: только публичный адрес твоего Worker.
+   Пароли, ключи и коды хранятся в Cloudflare Secrets. */
 window.PULSO_CONFIG = {
   apiUrl: "https://pulso.mrmalyuskinyt.workers.dev"
 };
 </script>
-<style>
-/* Исправление: текст без своего цвета был чёрным на тёмном фоне */
-body{color:var(--text,#F7FFEF);background:var(--bg,#11150F)}
-button,input,textarea,select{color:inherit}
-</style>
 <script>
+const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:16px;background:#11150F;font-family:Inter,system-ui,sans-serif;color:#F7FFEF}\n  #pz .c{width:100%;max-width:380px;background:#171C14;border:1px solid rgba(225,255,184,.18);border-radius:22px;padding:26px 22px}\n  #pz .k{font-size:11px;font-weight:800;letter-spacing:.14em;color:#B7F76B}\n  #pz h1{font-size:26px;font-weight:900;margin:8px 0 4px}\n  #pz p{color:#9BA694;margin:0 0 18px;font-size:14px}\n  #pz input{box-sizing:border-box;width:100%;margin:0 0 10px;padding:13px 14px;border-radius:14px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}\n  #pz input:focus{border-color:#B7F76B}\n  #pz button{width:100%;padding:13px;border:0;border-radius:14px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;margin-top:4px}\n  #pz .p{background:#B7F76B;color:#11150F}\n  #pz .s{background:transparent;color:#E1FFB8;border:1px solid rgba(225,255,184,.18);margin-top:8px}\n  #pz button:disabled{opacity:.5}\n  #pz .or{display:flex;align-items:center;gap:10px;margin:10px 0 14px;color:#6F7968;font-size:12px}\n  #pz .or:before,#pz .or:after{content:\"\";flex:1;height:1px;background:rgba(225,255,184,.12)}\n  #pz .l{background:transparent;color:#9BA694;font-weight:500;font-size:13px;padding:10px 0 0}\n  #pz .c{max-height:calc(100vh - 32px);overflow:auto}\n  #pz [hidden]{display:none!important}\n  #pz .lg{margin:14px 0 0;font-size:12px;color:#6F7968;text-align:center}\n  #pz .lg a{color:#E1FFB8}\n  #pz .dz{background:#FF7891;color:#11150F}\n  #pmenu{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9999;min-width:240px;padding:6px;border-radius:16px;background:#1D2419;border:1px solid rgba(225,255,184,.18);box-shadow:0 12px 40px rgba(0,0,0,.5);font-family:Inter,system-ui,sans-serif}\n  #pmenu[hidden]{display:none}\n  #pmenu .who{padding:8px 12px;font-size:12px;color:#6F7968;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n  #pmenu button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-radius:10px;background:transparent;color:#F7FFEF;font:500 14px Inter,system-ui,sans-serif;cursor:pointer}\n  #pmenu button:hover{background:rgba(225,255,184,.08)}\n  #pmenu button.d{color:#FF7891}\n  #pdmb{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9998;width:54px;height:54px;border-radius:50%;border:0;background:#B7F76B;color:#11150F;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}\n  #pdmb .bd{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#FF7891;color:#11150F;font:800 11px/20px Inter,system-ui,sans-serif}\n  #pdmb .bd[hidden]{display:none}\n  #pdm{position:fixed;inset:0;z-index:99998;display:flex;flex-direction:column;background:#11150F;color:#F7FFEF;font-family:Inter,system-ui,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}\n  #pdm[hidden]{display:none}\n  #pdm>*{width:100%;max-width:640px;margin-left:auto;margin-right:auto;box-sizing:border-box}\n  #pdm .hd{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid rgba(225,255,184,.1)}\n  #pdm .hd h2{flex:1;margin:0;font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n  #pdm .ic{width:38px;height:38px;border-radius:50%;border:1px solid rgba(225,255,184,.18);background:#171C14;color:#F7FFEF;font-size:17px;cursor:pointer}\n  #pdm>input{margin:12px auto;display:block;width:calc(100% - 32px);max-width:608px;padding:12px 14px;border-radius:14px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}\n  #pdm .ls,#pdm .ch{flex:1;overflow:auto;padding:0 16px 16px}\n  #pdm .rw{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid rgba(225,255,184,.07);background:transparent;color:inherit;text-align:left;cursor:pointer}\n  #pdm .av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#F7FFEF}\n  #pdm .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}\n  #pdm .tx b{font-size:15px}\n  #pdm .tx small{color:#9BA694;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n  #pdm .rw time{color:#6F7968;font-size:12px}\n  #pdm .nw{width:10px;height:10px;border-radius:50%;background:#B7F76B}\n  #pdm .em{color:#9BA694;text-align:center;padding:30px 16px;font-size:14px}\n  #pdm .ch{display:flex;flex-direction:column;gap:6px;padding-top:14px}\n  #pdm .bb{max-width:78%;align-self:flex-start;padding:9px 12px 6px;border-radius:18px 18px 18px 6px;background:#1D2419;font-size:15px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}\n  #pdm .bb.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:#B7F76B;color:#11150F}\n  #pdm .bb time{display:block;margin-top:3px;font-size:11px;opacity:.6;text-align:right}\n  #pdm .in{display:flex;gap:8px;padding:10px 16px 14px;border-top:1px solid rgba(225,255,184,.1)}\n  #pdm .in textarea{flex:1;resize:none;max-height:120px;padding:12px 14px;border-radius:20px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}\n  #pdm .in .p{width:46px;height:46px;flex:none;border:0;border-radius:50%;background:#B7F76B;color:#11150F;font-size:18px;cursor:pointer}\n  #pz .m{min-height:20px;margin-top:12px;font-size:13px;color:#9BA694}\n  #pz .m.e{color:#FF7891}\n  #pout{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9999;padding:6px 11px;border-radius:999px;border:1px solid rgba(225,255,184,.18);background:rgba(23,28,20,.85);color:#9BA694;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}  #pz .ck{display:flex;gap:10px;align-items:flex-start;margin:4px 0 10px;color:#9BA694;font-size:13px;cursor:pointer}\n  #pz .ck input{width:18px;height:18px;margin:2px 0 0;flex:none;padding:0}\n  #pz select{box-sizing:border-box;width:100%;margin:0 0 10px;padding:13px 14px;border-radius:14px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif}\n  #pz .rc{margin:0 0 12px;padding:16px;border-radius:14px;background:#1D2419;border:1px dashed #B7F76B;color:#E1FFB8;font:800 20px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-align:center;word-break:break-all;user-select:all}\n  #pz .c{max-height:calc(100vh - 32px);overflow:auto}\n  #pnet{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99997;padding:8px 14px;border-radius:999px;background:#2A1D22;border:1px solid #FF7891;color:#FFD3DB;font:600 13px Inter,system-ui,sans-serif}\n  #pnet[hidden]{display:none}\n  #pdm .tabs2{display:flex;gap:6px;padding:0 16px 8px}\n  #pdm .tabs2 button{flex:1;padding:10px;border-radius:12px;border:1px solid rgba(225,255,184,.18);background:#171C14;color:#9BA694;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}\n  #pdm .tabs2 button.on{background:#B7F76B;color:#11150F}\n  #pdm .mrow{display:flex;flex-direction:column;gap:3px;padding:12px 4px;border-bottom:1px solid rgba(225,255,184,.07)}\n  #pdm .mrow small{color:#9BA694;font-size:13px;overflow-wrap:anywhere}\n  #pdm .macts{display:flex;gap:8px;margin-top:6px}\n  #pdm .macts button{padding:8px 14px;border-radius:10px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}\n  /* Исправление: заголовки и текст без своего цвета были чёрными на тёмном фоне */\n  html,body{color:var(--text,#F7FFEF);background:var(--bg,#11150F)}\n  h1,h2,h3,h4,h5,h6,p,li,label,strong,b{color:inherit}\n  button,input,textarea,select{color:inherit}\n";
 (() => {
+  "use strict";
   const C = window.PULSO_CONFIG || {};
-  if (window.claude) return;
+  if (window.claude) return; // внутри Claude работает его встроенная база
+  const API = String(C.apiUrl || "").replace(/\/$/, "");
 
-  const API = String(C.apiUrl || "").replace(/\/+$/, "");
-  if (!API) {
-    console.error("PULSO: apiUrl is not configured.");
-    return;
-  }
-
+  // ---------- установка как приложение (PWA) ----------
   if (/^https?:$/.test(location.protocol)) {
     const add = (tag, attrs) => { const e = document.createElement(tag); Object.assign(e, attrs); document.head.appendChild(e); };
     add("link", { rel: "manifest", href: "manifest.webmanifest" });
@@ -37,287 +30,546 @@ button,input,textarea,select{color:inherit}
     if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
 
-  let currentSession = null;
-  let currentUser = null;
   let resolveReady;
-  const ready = new Promise(r => resolveReady = r);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const b64 = s => btoa(unescape(encodeURIComponent(s)));
-  const tokenKey = "pulso_session_token";
+  const ready = new Promise(r => (resolveReady = r));
+  const st = document.createElement("style"); st.textContent = SHIM_CSS; document.head.appendChild(st);
 
-  async function request(path, options = {}) {
-    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-    if (currentSession?.access_token) headers.Authorization = "Bearer " + currentSession.access_token;
-    let response;
-    try {
-      response = await fetch(API + path, { ...options, headers });
-    } catch (e) {
-      throw new Error("Не удалось связаться с сервером PULSO. Проверь адрес API и подключение.");
+  // ---------- маленькие помощники ----------
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const hueColor = h => `hsl(${Number(h) || 150} 45% 38%)`;
+  const avatar = p => { const a = el("span", "av", ((p && p.nick) || "?").trim().charAt(0).toUpperCase()); a.style.background = hueColor(p && p.hue); return a; };
+  const when = t => {
+    const d = new Date(t), n = new Date();
+    return d.toDateString() === n.toDateString() ? d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+  };
+
+  // ---------- клиент API ----------
+  const TOKEN_KEY = "pulso_session_token";
+  const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
+  const setToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
+  class ApiError extends Error { constructor(m, status, data) { super(m); this.status = status; this.data = data || {}; } }
+  async function api(path, opts = {}) {
+    if (!API) throw new ApiError("Не указан адрес сервера (apiUrl в index.html).", 0);
+    const headers = { ...(opts.body ? { "Content-Type": "application/json" } : {}) };
+    const token = getToken(); if (token) headers.Authorization = "Bearer " + token;
+    let res;
+    try { res = await fetch(API + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
+    catch { throw new ApiError("Нет связи с сервером. Проверь интернет и попробуй ещё раз.", 0); }
+    let data = {}; try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      if (res.status === 401 && token && !/\/api\/(login|register|verify)/.test(path)) { setToken(null); onSessionLost(); }
+      throw new ApiError(data.error || `Ошибка сервера (${res.status})`, res.status, data);
     }
-    const raw = await response.text();
-    let data = {};
-    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { error: raw || "Некорректный ответ API" }; }
-    if (!response.ok) throw new Error(data.error || data.message || ("Ошибка API: " + response.status));
     return data;
   }
+  let sessionLost = false;
+  function onSessionLost() { if (sessionLost) return; sessionLost = true; alert("Сессия закончилась. Войди заново."); location.reload(); }
 
-  function setSession(data) {
-    currentSession = { access_token: data.token, user: data.user };
-    currentUser = data.user;
-    localStorage.setItem(tokenKey, data.token);
-    return { data: { session: currentSession, user: data.user }, error: null };
+  // ---------- сеть: индикатор «нет связи» ----------
+  let netFails = 0; const toast = el("div"); toast.id = "pnet"; toast.hidden = true; toast.textContent = "Нет связи с сервером. Пробуем снова…";
+  document.addEventListener("DOMContentLoaded", () => document.body.appendChild(toast));
+  const netOk = () => { netFails = 0; toast.hidden = true; };
+  const netBad = () => { if (++netFails >= 2) toast.hidden = false; };
+
+  // ---------- слой данных: документы и коллекции поверх REST ----------
+  const snapDoc = (id, data) => ({ exists: data !== undefined && data !== null, id, data: () => (data === null ? undefined : data) });
+  // Состояние каждой коллекции: new -> loading -> ok | denied (нет доступа, 403/404) | error (сеть/сервер)
+  const watchers = new Map(); // имя -> { rev, docs:Map(id->data), subs:Set(fn), loaded, status, fails, nextTry, errSent }
+  let timer = null, polling = false, again = false, scheduled = false, syncSupported = true;
+  const DENIED_RECHECK_MS = 120000; // роль могли изменить: раз в 2 минуты проверяем закрытые коллекции
+
+  function wref(name) {
+    if (!watchers.has(name)) watchers.set(name, { rev: -1, docs: new Map(), subs: new Set(), loaded: false, status: "new", fails: 0, nextTry: 0, errSent: false });
+    return watchers.get(name);
   }
-
-  const auth = {
-    async getSession() {
-      const token = localStorage.getItem(tokenKey);
-      if (!token) return { data: { session: null }, error: null };
-      currentSession = { access_token: token, user: null };
-      try {
-        const me = await request("/api/me");
-        currentUser = me.user;
-        currentSession.user = me.user;
-        return { data: { session: currentSession }, error: null };
-      } catch {
-        localStorage.removeItem(tokenKey);
-        currentSession = currentUser = null;
-        return { data: { session: null }, error: null };
+  const listOf = r => (Array.isArray(r) ? r : (r && Array.isArray(r.docs) ? r.docs : []));
+  const notify = w => w.subs.forEach(s => { try { s(); } catch (e) { console.error(e); } });
+  // Никогда не бросает исключение: у каждой коллекции свой понятный результат.
+  async function fetchCollection(name) {
+    const w = wref(name);
+    if (w.status !== "ok") w.status = "loading";
+    try {
+      const r = await api("/api/collections?name=" + encodeURIComponent(name));
+      w.docs = new Map(listOf(r).map(d => [d.id || String(d.path).split("/").pop(), d.data]));
+      w.rev = Array.isArray(r) ? -1 : (r.rev ?? 0);
+      w.status = "ok"; w.fails = 0; w.errSent = false;
+    } catch (e) {
+      if (e && (e.status === 403 || e.status === 404)) {
+        // нет доступа: пустая коллекция, интерфейс продолжает работать; повтор только редко
+        w.docs = new Map(); w.rev = -1; w.status = "denied"; w.fails = 0; w.errSent = false; w.nextTry = Date.now() + DENIED_RECHECK_MS;
+      } else {
+        w.fails++; w.status = "error"; w.lastErr = e; w.nextTry = Date.now() + Math.min(60000, 1500 * 2 ** w.fails);
       }
-    },
-    onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
-    async signInWithPassword({ email, password }) {
-      try { return setSession(await request("/api/login", { method: "POST", body: JSON.stringify({ email, password }) })); }
-      catch (error) { return { data: null, error }; }
-    },
-    async signUp({ email, password }) {
-      try {
-        const base = (email.split("@")[0] || "user").toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20);
-        const username = (base.length >= 3 ? base : "user" + base).slice(0, 24);
-        return setSession(await request("/api/register", { method: "POST", body: JSON.stringify({ email, password, username, displayName: username }) }));
-      } catch (error) { return { data: null, error }; }
-    },
-    async signOut() {
-      localStorage.removeItem(tokenKey);
-      currentSession = currentUser = null;
-      return { error: null };
-    },
-    async resetPasswordForEmail() {
-      return { error: new Error("Восстановление пароля ещё не подключено. Эта функция будет добавлена перед публичным запуском.") };
-    },
-    async updateUser() {
-      return { error: new Error("Смена пароля пока не подключена.") };
-    },
-    async signInWithOAuth() { return { data: null, error: new Error("Этот способ входа пока не подключён.") }; },
-    async signInWithOtp() { return { data: null, error: new Error("Вход по SMS пока не подключён.") }; },
-    async verifyOtp() { return { data: null, error: new Error("Вход по SMS пока не подключён.") }; }
-  };
-
-  function makeQuery(table) {
-    let params = {}, method = "GET", payload = null;
-    const q = {
-      select() { return q; },
-      eq(k, v) { params[k] = v; return q; },
-      limit(n) { params.limit = n; return q; },
-      order() { return q; },
-      maybeSingle() { return q.then(x => ({ data: x.data?.[0] || null, error: x.error })); },
-      upsert(row) { method = "PUT"; payload = row; return q; },
-      delete() { method = "DELETE"; return q; },
-      then(resolve, reject) { return execute().then(resolve, reject); }
-    };
-    async function execute() {
-      try {
-        if (table === "pulso_docs") {
-          if (method === "PUT") return { data: await request("/api/docs", { method: "PUT", body: JSON.stringify(payload) }), error: null };
-          if (method === "DELETE") return { data: await request("/api/docs?path=" + encodeURIComponent(params.path || ""), { method: "DELETE" }), error: null };
-          if (params.path) {
-            const d = await request("/api/docs?path=" + encodeURIComponent(params.path));
-            return { data: d.exists ? { path: d.path, data: d.data } : null, error: null };
-          }
-          const rows = await request("/api/collections?name=" + encodeURIComponent(params.parent || ""));
-          return { data: rows.map(x => ({ path: x.path, data: x.data })), error: null };
-        }
-        throw new Error("Этот тип запроса пока не подключён к Cloudflare API.");
-      } catch (error) { return { data: null, error }; }
     }
-    return q;
+    w.loaded = w.status === "ok" || w.status === "denied";
+    if (w.loaded) notify(w);
+    else if (!w.errSent) { w.errSent = true; w.subs.forEach(s => s.err && s.err(w.lastErr)); } // подписчик узнаёт об ошибке один раз
+    return w.status;
+  }
+  const schedulePoll = () => { if (scheduled) return; scheduled = true; setTimeout(() => { scheduled = false; pollOnce(false); }, 0); };
+  async function pollOnce(force) {
+    if (polling) { again = true; return; }
+    polling = true;
+    try {
+      do {
+        again = false;
+        const now = Date.now();
+        const live = [...watchers.entries()].filter(([, w]) => w.subs.size);
+        const need = live.filter(([, w]) => w.status === "new" || ((w.status === "error" || w.status === "denied") && now >= w.nextTry)).map(([n]) => n);
+        const rest = live.filter(([, w]) => w.status === "ok").map(([n]) => n);
+        let changed = [];
+        if (rest.length) {
+          if (force || !syncSupported) changed = rest;
+          else {
+            try {
+              const { revs } = await api("/api/sync?names=" + encodeURIComponent(rest.join(",")));
+              changed = rest.filter(n => revs[n] !== wref(n).rev);
+            } catch (e) {
+              if (e && (e.status === 404 || e.status === 403)) { syncSupported = false; changed = rest; } // старый Worker без /api/sync
+              else if (!e || !e.status || e.status >= 500) netBad();
+            }
+          }
+        }
+        const names = [...need, ...changed];
+        if (names.length) {
+          const res = await Promise.all(names.map(fetchCollection)); // fetchCollection не бросает
+          if (res.includes("error")) netBad(); else netOk();
+        }
+      } while (again);
+    } finally { polling = false; }
+  }
+  function ensureTimer() {
+    if (timer) return;
+    timer = setInterval(() => { if (document.visibilityState === "visible") pollOnce(false); }, 6000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pollOnce(false); });
+    addEventListener("online", () => pollOnce(false));
+  }
+  function subscribe(name, render, onErr) {
+    const w = wref(name);
+    const sub = () => render(w); sub.err = onErr;
+    w.subs.add(sub); ensureTimer();
+    if (w.loaded) setTimeout(sub, 0); else if (w.status === "error" && w.errSent) setTimeout(() => onErr && onErr(w.lastErr), 0); else schedulePoll();
+    return () => w.subs.delete(sub);
   }
 
-  const sb = {
-    auth,
-    from(table) { return makeQuery(table); },
-    async rpc(name) {
-      if (name === "pulso_delete_me") {
-        try { return { data: await request("/api/account", { method: "DELETE" }), error: null }; }
-        catch (error) { return { data: null, error }; }
-      }
-      return { data: null, error: new Error("Неизвестная операция.") };
-    },
-    channel() {
-      const handlers = [];
-      return {
-        on(_type, _filter, fn) { if (typeof fn === "function") handlers.push(fn); return this; },
-        subscribe(fn) { if (fn) fn("SUBSCRIBED"); return this; },
-        track() {},
-        presenceState() { return {}; }
-      };
-    },
-    removeChannel() {}
-  };
-
-  const css = `
-  #pz{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:16px;background:#11150F;font-family:Inter,system-ui,sans-serif;color:#F7FFEF}
-  #pz .c{width:100%;max-width:380px;background:#171C14;border:1px solid rgba(225,255,184,.18);border-radius:22px;padding:26px 22px}
-  #pz .k{font-size:11px;font-weight:800;letter-spacing:.14em;color:#B7F76B}
-  #pz h1{font-size:26px;font-weight:900;margin:8px 0 4px}
-  #pz p{color:#9BA694;margin:0 0 18px;font-size:14px}
-  #pz input{box-sizing:border-box;width:100%;margin:0 0 10px;padding:13px 14px;border-radius:14px;border:1px solid rgba(225,255,184,.18);background:#1D2419;color:#F7FFEF;font:15px Inter,system-ui,sans-serif;outline:none}
-  #pz input:focus{border-color:#B7F76B}
-  #pz button{width:100%;padding:13px;border:0;border-radius:13px;background:#B7F76B;color:#17200f;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;margin-top:8px}
-  #pz button.s,#pz button.l{background:transparent;color:#E1FFB8;border:1px solid rgba(225,255,184,.18)}
-  #pz .m{min-height:18px;margin-top:12px;color:#9BA694;font-size:12px}
-  #pz .m.e{color:#FF7891}
-  #pz .lg{margin-top:20px!important;font-size:11px!important;line-height:1.5}
-  #pz a{color:#E1FFB8}
-  `;
-  const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-
-  const elx = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const hueColor = h => `hsl(${Number(h) || 150} 45% 38%)`;
-
-  function start(session) {
-    currentSession = session;
-    currentUser = session.user;
-    resolveReady({ sb, session });
-    accountMenu(sb, session);
-  }
-
-  function accountMenu(_sb, session) {
-    const b = elx("button", "", "Аккаунт"); b.id = "pout";
-    const m = elx("div"); m.id = "pmenu"; m.hidden = true;
-    const who = elx("div", "who", session.user.email || ""); m.appendChild(who);
-    const rules = elx("button", "", "Правила и конфиденциальность");
-    rules.onclick = () => open("legal.html", "_blank");
-    const out = elx("button", "d", "Выйти");
-    out.onclick = async () => { await auth.signOut(); location.reload(); };
-    m.append(rules, out);
-    b.onclick = e => { e.stopPropagation(); m.hidden = !m.hidden; };
-    addEventListener("click", e => { if (!m.contains(e.target) && e.target !== b) m.hidden = true; });
-    document.body.append(b, m);
-  }
-
-  function showLogin() {
-    const w = document.createElement("div"); w.id = "pz";
-    w.innerHTML = `<div class="c"><div class="k">PULSO</div><h1>Добро пожаловать</h1><p>Войди или создай аккаунт, чтобы попасть в ленту.</p>
-      <form class="f"><input name="e" type="email" placeholder="Почта" autocomplete="email" required>
-      <input name="pw" type="password" placeholder="Пароль (не менее 12 символов)" autocomplete="current-password" minlength="12" required>
-      <button class="p" type="submit">Войти</button><button class="s" type="button" data-a="signup">Создать аккаунт</button>
-      <div class="m" aria-live="polite"></div><p class="lg">Продолжая, ты принимаешь <a href="legal.html#rules" target="_blank">Правила</a> и <a href="legal.html#privacy" target="_blank">Политику конфиденциальности</a>.</p></form></div>`;
-    document.body.appendChild(w);
-    const f = w.querySelector("form"), msg = w.querySelector(".m"), submit = w.querySelector(".p"), signup = w.querySelector('[data-a="signup"]');
-    let mode = "login";
-    signup.onclick = () => { mode = mode === "login" ? "signup" : "login"; submit.textContent = mode === "login" ? "Войти" : "Зарегистрироваться"; signup.textContent = mode === "login" ? "Создать аккаунт" : "У меня уже есть аккаунт"; f.pw.autocomplete = mode === "login" ? "current-password" : "new-password"; };
-    f.onsubmit = async e => {
-      e.preventDefault(); submit.disabled = signup.disabled = true; msg.textContent = "Секунду…"; msg.className = "m";
-      const creds = { email: f.e.value.trim(), password: f.pw.value };
-      try {
-        const result = mode === "login" ? await auth.signInWithPassword(creds) : await auth.signUp(creds);
-        if (result.error) throw result.error;
-        w.remove(); start(result.data.session);
-      } catch (error) { msg.textContent = error.message || "Не удалось выполнить запрос."; msg.className = "m e"; submit.disabled = signup.disabled = false; }
-    };
-  }
-
-  async function boot() {
-    const { data } = await auth.getSession();
-    if (data.session) start(data.session);
-    else showLogin();
-  }
-
-  const T = "pulso_docs";
-  const snapDoc = row => ({ exists: !!row, id: row ? row.path.split("/").pop() : null, data: () => row ? row.data : undefined });
+  const parentOf = p => p.split("/").slice(0, -1).join("/");
   function makeDb() {
     const doc = path => ({
-      async get() {
-        const d = await request("/api/docs?path=" + encodeURIComponent(path));
-        return snapDoc(d.exists ? { path: d.path, data: d.data } : null);
-      },
-      async set(data) {
-        await request("/api/docs", { method: "PUT", body: JSON.stringify({ path, data }) });
-      },
-      async delete() {
-        await request("/api/docs?path=" + encodeURIComponent(path), { method: "DELETE" });
-      },
+      async get() { const r = await api("/api/docs?path=" + encodeURIComponent(path)); return snapDoc(path.split("/").pop(), r.exists ? r.data : null); },
+      async set(d) { await api("/api/docs", { method: "PUT", body: { path, data: d } }); wref(parentOf(path)).loaded && fetchCollection(parentOf(path)).catch(() => {}); },
+      async delete() { await api("/api/docs?path=" + encodeURIComponent(path), { method: "DELETE" }); wref(parentOf(path)).loaded && fetchCollection(parentOf(path)).catch(() => {}); },
       onSnapshot(fn, onErr) {
-        let alive = true, last = "";
-        const poll = async () => {
-          try {
-            const snap = await this.get();
-            const value = snap.exists ? JSON.stringify(snap.data()) : "";
-            if (alive && value !== last) { last = value; fn(snap); }
-          } catch (e) { if (alive && onErr) onErr(e); }
-        };
-        poll();
-        const timer = setInterval(poll, 5000);
-        return () => { alive = false; clearInterval(timer); };
+        const id = path.split("/").pop(); let last = "\u0000";
+        return subscribe(parentOf(path), w => {
+          const d = w.docs.has(id) ? w.docs.get(id) : null, s = JSON.stringify(d);
+          if (s !== last) { last = s; fn(snapDoc(id, d)); }
+        }, onErr);
       }
     });
     const collection = name => ({
       doc: id => doc(name + "/" + id),
       onSnapshot(fn, onErr) {
-        let alive = true, last = "";
-        const poll = async () => {
-          try {
-            const rows = await request("/api/collections?name=" + encodeURIComponent(name));
-            const value = JSON.stringify(rows);
-            if (alive && value !== last) {
-              last = value;
-              const docs = rows.map(r => snapDoc({ path: r.path, data: r.data }));
-              fn({ docs, size: docs.length, empty: !docs.length });
-            }
-          } catch (e) { if (alive && onErr) onErr(e); }
-        };
-        poll();
-        const timer = setInterval(poll, 7000);
-        return () => { alive = false; clearInterval(timer); };
+        return subscribe(name, w => {
+          const docs = [...w.docs.entries()].map(([id, data]) => snapDoc(id, data));
+          fn({ docs, size: docs.length, empty: !docs.length });
+        }, onErr);
       }
     });
     return Object.freeze({ doc, collection });
   }
-
-  function makeUser({ session }) {
-    const u = session.user || {};
-    const role = u.role || "user";
-    return Object.freeze({
-      id: async () => u.id,
-      isOwner: async () => role === "owner",
-      canEdit: async () => role === "owner",
-      can: async () => true,
-      me: async () => ({ id: u.id, name: u.email || "", guest: false })
-    });
-  }
+  const makeUser = me => Object.freeze({
+    id: async () => me.id, isOwner: async () => !!me.isOwner, canEdit: async () => !!me.isOwner,
+    can: async () => true, me: async () => ({ id: me.id, name: "", guest: false })
+  });
 
   const cache = {};
+  let current = null;
   window.claude = {
     use(name) {
       if (!cache[name]) cache[name] = ready.then(r => {
         if (!r) return null;
         if (name === "db") return makeDb();
-        if (name === "user") return makeUser(r);
-        if (name === "room") return { presence() {}, onPeers(fn) { fn({ peers: [] }); return () => {}; }, emit() {}, on() { return () => {}; } };
-        return null;
+        if (name === "user") return makeUser(r.user);
+        return null; // room (счётчик «онлайн») не поддерживается без WebSocket
       });
       return cache[name];
     }
   };
 
-  boot().catch(error => {
-    console.error("PULSO startup error:", error);
-    const msg = document.createElement("div");
-    msg.style.cssText = "position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;background:#11150F;color:#FF7891;font:14px system-ui;text-align:center";
-    msg.textContent = "Не удалось запустить PULSO: " + (error.message || error);
-    document.body.appendChild(msg);
-  });
+  // ---------- карточки (вход, диалоги) ----------
+  function card(html, { cls = "" } = {}) {
+    const w = el("div"); w.id = "pz"; w.innerHTML = `<div class="c ${cls}">${html}</div>`;
+    document.body.appendChild(w); return w;
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function formHelpers(w) {
+    const msg = w.querySelector(".m");
+    return {
+      say: (t, err) => { msg.textContent = t; msg.className = "m" + (err ? " e" : ""); },
+      busy: v => w.querySelectorAll("button").forEach(x => (x.disabled = v))
+    };
+  }
+  async function guarded(h, fn, okText) {
+    h.busy(true); h.say("Секунду…");
+    try { const r = await fn(); h.busy(false); h.say(okText || ""); return r; }
+    catch (e) { h.busy(false); h.say(e.message || String(e), true); return null; }
+  }
+
+  // ---------- вход и регистрация ----------
+  function showLogin(note) {
+    const w = card(`<div class="k">PULSO</div><h1>Добро пожаловать</h1><p>${note ? esc(note) : "Войди или создай аккаунт, чтобы попасть в ленту."}</p>
+      <form class="f" novalidate>
+        <input name="e" type="email" placeholder="Почта" autocomplete="email" required>
+        <input name="pw" type="password" placeholder="Пароль (от 10 символов)" autocomplete="current-password" minlength="10" required>
+        <label class="ck"><input type="checkbox" name="age"><span>Мне уже есть 13 лет (нужно для создания аккаунта)</span></label>
+        <button class="p" type="submit">Войти</button>
+        <button class="s" type="button" data-a="signup">Создать аккаунт</button>
+        <button class="l" type="button" data-a="forgot">Забыл пароль?</button>
+      </form><div class="m" aria-live="polite"></div>
+      <p class="lg">Продолжая, ты принимаешь <a href="legal.html#rules" target="_blank" rel="noopener">Правила</a> и <a href="legal.html#privacy" target="_blank" rel="noopener">Политику конфиденциальности</a>.</p>`);
+    const f = w.querySelector("form"), h = formHelpers(w);
+    const creds = () => ({ email: f.e.value.trim(), password: f.pw.value });
+    const check = () => { if (!f.e.value.trim() || f.pw.value.length < 10) { h.say("Введи почту и пароль (от 10 символов).", true); return false; } return true; };
+    f.querySelector('[data-a="signup"]').onclick = async () => {
+      if (!check()) return;
+      if (!f.age.checked) return h.say("Поставь галочку, что тебе есть 13 лет.", true);
+      const r = await guarded(h, () => api("/api/register", { method: "POST", body: creds() }));
+      if (!r) return;
+      w.remove();
+      if (r.needsVerification) showVerify(creds().email, r.message);
+      else if (r.recoveryCode) showRecovery(r.recoveryCode, () => finishAuth(r));
+      else finishAuth(r);
+    };
+    f.querySelector('[data-a="forgot"]').onclick = () => { w.remove(); showForgot(f.e.value.trim()); };
+    // вход; если сервер просит подтвердить почту, показываем ввод кода
+    f.onsubmit = async ev => {
+      ev.preventDefault(); if (!check()) return;
+      h.busy(true); h.say("Секунду…");
+      try { const r = await api("/api/login", { method: "POST", body: creds() }); w.remove(); finishAuth(r); }
+      catch (e) {
+        h.busy(false);
+        if (e.data && e.data.needsVerification) { w.remove(); showVerify(creds().email, "Сначала подтверди почту. Мы отправили новый код."); }
+        else h.say(e.message, true);
+      }
+    };
+  }
+
+  function showVerify(email, note) {
+    const w = card(`<div class="k">ПОЧТА</div><h1>Введи код</h1><p>${esc(note || "Мы отправили код на")} <b>${esc(email)}</b>. Он действует 15 минут.</p>
+      <form class="f"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Код из письма (6 цифр)" maxlength="6" required>
+      <button class="p" type="submit">Подтвердить</button><button class="s" type="button" data-a="resend">Отправить код ещё раз</button>
+      <button class="l" type="button" data-a="back">← Назад ко входу</button></form><div class="m" aria-live="polite"></div>`);
+    const f = w.querySelector("form"), h = formHelpers(w);
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const r = await guarded(h, () => api("/api/verify-email", { method: "POST", body: { email, code: f.code.value.trim() } }));
+      if (r) { w.remove(); finishAuth(r); }
+    };
+    f.querySelector('[data-a="resend"]').onclick = () => guarded(h, () => api("/api/resend-code", { method: "POST", body: { email } }), "Если аккаунт есть, новый код уже в пути.");
+    f.querySelector('[data-a="back"]').onclick = () => { w.remove(); showLogin(); };
+  }
+
+  function showRecovery(code, next) {
+    const w = card(`<div class="k">ВАЖНО</div><h1>Код восстановления</h1>
+      <p>Почта для писем не подключена, поэтому, если забудешь пароль, вернуть доступ можно только этим кодом. Он показывается один раз. Сохрани его в надёжном месте.</p>
+      <div class="rc">${esc(code)}</div>
+      <button class="s" type="button" data-a="copy">Скопировать</button>
+      <label class="ck"><input type="checkbox" name="ok"><span>Я сохранил(а) код</span></label>
+      <button class="p" type="button" data-a="go" disabled>Продолжить</button>`);
+    const go = w.querySelector('[data-a="go"]'), ckb = w.querySelector('[name="ok"]');
+    ckb.onchange = () => (go.disabled = !ckb.checked);
+    w.querySelector('[data-a="copy"]').onclick = async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Скопировано ✓"; } catch { e.target.textContent = "Выдели код и скопируй вручную"; } };
+    go.onclick = () => { w.remove(); next(); };
+  }
+
+  async function showForgot(email) {
+    let mail = true;
+    try { const r = await api("/api/health"); mail = !!r.mail; } catch {}
+    const w = card(`<div class="k">ДОСТУП</div><h1>Восстановление пароля</h1>
+      <p>${mail ? "Мы отправим код на почту." : "Введи код восстановления, который показали при регистрации."}</p>
+      <form class="f"><input name="e" type="email" placeholder="Почта" autocomplete="email" value="${esc(email || "")}" required>
+      ${mail ? '<button class="s" type="button" data-a="send">Отправить код на почту</button><input name="code" inputmode="numeric" placeholder="Код из письма" maxlength="6">'
+             : '<input name="rc" placeholder="Код восстановления (XXXXX-XXXXX-…)" autocomplete="off">'}
+      <input name="pw" type="password" placeholder="Новый пароль (от 10 символов)" autocomplete="new-password" minlength="10" required>
+      <button class="p" type="submit">Сменить пароль</button><button class="l" type="button" data-a="back">← Назад ко входу</button></form><div class="m" aria-live="polite"></div>`);
+    const f = w.querySelector("form"), h = formHelpers(w);
+    const send = f.querySelector('[data-a="send"]');
+    if (send) send.onclick = () => { if (!f.e.value.trim()) return h.say("Введи почту.", true); guarded(h, () => api("/api/password/forgot", { method: "POST", body: { email: f.e.value.trim() } }), "Если такой аккаунт есть, код уже в пути."); };
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const body = { email: f.e.value.trim(), newPassword: f.pw.value };
+      if (mail) body.code = f.code.value.trim(); else body.recoveryCode = f.rc.value.trim();
+      const r = await guarded(h, () => api("/api/password/reset", { method: "POST", body }));
+      if (!r) return;
+      w.remove();
+      if (r.recoveryCode) showRecovery(r.recoveryCode, () => showLogin("Пароль изменён. Войди с новым паролем."));
+      else showLogin("Пароль изменён. Войди с новым паролем.");
+    };
+    f.querySelector('[data-a="back"]').onclick = () => { w.remove(); showLogin(); };
+  }
+
+  function showOffline(msg) {
+    const w = card(`<div class="k">PULSO</div><h1>Нет связи</h1><p>${esc(msg)}</p><button class="p" type="button">Повторить</button>`);
+    w.querySelector("button").onclick = () => location.reload();
+  }
+
+  function finishAuth(r) {
+    setToken(r.token);
+    current = r.user;
+    resolveReady({ user: r.user });
+    accountMenu(r.user, false);
+    messenger(r.user);
+  }
+
+  // ---------- меню аккаунта ----------
+  function accountMenu(user, claimable) {
+    const old = document.getElementById("pout"); if (old) old.remove();
+    const oldm = document.getElementById("pmenu"); if (oldm) oldm.remove();
+    const b = el("button", "", "Аккаунт"); b.id = "pout";
+    const m = el("div"); m.id = "pmenu"; m.hidden = true;
+    const item = (text, fn, danger) => { const i = el("button", danger ? "d" : "", text); i.onclick = () => { m.hidden = true; fn(); }; m.appendChild(i); };
+    m.appendChild(el("div", "who", user.email + (user.role !== "user" ? " · " + roleName(user.role) : "")));
+    item("Правила и конфиденциальность", () => window.open("legal.html", "_blank", "noopener"));
+    item("Сменить пароль", changePassword);
+    if (claimable) item("Стать владельцем (по коду)", claimOwner);
+    if (user.role !== "user") item("Жалобы и журнал модерации", moderationPanel);
+    item("Выйти", async () => { try { await api("/api/logout", { method: "POST" }); } catch {} setToken(null); location.reload(); });
+    item("Удалить аккаунт", deleteAccount, true);
+    b.onclick = e => { e.stopPropagation(); m.hidden = !m.hidden; };
+    addEventListener("click", e => { if (!m.contains(e.target)) m.hidden = true; });
+    document.body.append(b, m);
+  }
+  const roleName = r => ({ owner: "владелец", admin: "администратор", senior_mod: "старший модератор", mod: "модератор", junior_mod: "младший модератор" }[r] || r);
+
+  function changePassword() {
+    const w = card(`<div class="k">АККАУНТ</div><h1>Сменить пароль</h1><form class="f">
+      <input name="a" type="password" placeholder="Текущий пароль" autocomplete="current-password" required>
+      <input name="b" type="password" placeholder="Новый пароль (от 10 символов)" autocomplete="new-password" minlength="10" required>
+      <button class="p" type="submit">Сменить</button><button class="s" type="button">Отмена</button></form><div class="m"></div>`);
+    const f = w.querySelector("form"), h = formHelpers(w);
+    f.querySelector(".s").onclick = () => w.remove();
+    f.onsubmit = async e => { e.preventDefault(); const r = await guarded(h, () => api("/api/password/change", { method: "POST", body: { password: f.a.value, newPassword: f.b.value } }), "Пароль изменён. На других устройствах нужно войти заново."); if (r) setTimeout(() => w.remove(), 1500); };
+  }
+  function claimOwner() {
+    const w = card(`<div class="k">ВЛАДЕЛЕЦ</div><h1>Код владельца</h1><p>Введи код, который ты задал в Cloudflare (секрет OWNER_SETUP_CODE).</p><form class="f">
+      <input name="c" type="password" placeholder="Код владельца" autocomplete="off" required><button class="p" type="submit">Подтвердить</button><button class="s" type="button">Отмена</button></form><div class="m"></div>`);
+    const f = w.querySelector("form"), h = formHelpers(w);
+    f.querySelector(".s").onclick = () => w.remove();
+    f.onsubmit = async e => { e.preventDefault(); const r = await guarded(h, () => api("/api/owner/claim", { method: "POST", body: { code: f.c.value } }), "Готово! Перезагружаю…"); if (r) setTimeout(() => location.reload(), 800); };
+  }
+  function deleteAccount() {
+    const w = card(`<div class="k">АККАУНТ</div><h1>Удалить аккаунт?</h1>
+      <p>Удалятся профиль, публикации, истории, лайки, комментарии и сообщения. Вернуть их будет нельзя.</p><form class="f">
+      <input name="pw" type="password" placeholder="Твой пароль" autocomplete="current-password" required>
+      <input name="c" placeholder="Напиши УДАЛИТЬ" autocomplete="off" required>
+      <button class="p dz" type="submit">Удалить навсегда</button><button class="s" type="button">Отмена</button></form><div class="m"></div>`);
+    const f = w.querySelector("form"), h = formHelpers(w);
+    f.querySelector(".s").onclick = () => w.remove();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (f.c.value.trim().toUpperCase() !== "УДАЛИТЬ") return h.say("Напиши слово УДАЛИТЬ, чтобы подтвердить.", true);
+      const r = await guarded(h, () => api("/api/account", { method: "DELETE", body: { password: f.pw.value } }));
+      if (r) { setToken(null); location.reload(); }
+    };
+  }
+
+  // ---------- жалобы из чатов и журнал (для модераторов) ----------
+  async function moderationPanel() {
+    const p = el("div"); p.id = "pdm"; document.body.appendChild(p);
+    const head = (t) => { const hd = el("div", "hd"); hd.appendChild(el("h2", "", t)); const x = el("button", "ic", "✕"); x.setAttribute("aria-label", "Закрыть"); x.onclick = () => p.remove(); hd.appendChild(x); return hd; };
+    let tab = "reports";
+    async function draw() {
+      p.replaceChildren(head("Модерация"));
+      const tabs = el("div", "tabs2");
+      [["reports", "Жалобы из чатов"], ["log", "Журнал действий"]].forEach(([k, t]) => { const b = el("button", k === tab ? "on" : "", t); b.onclick = () => { tab = k; draw(); }; tabs.appendChild(b); });
+      const box = el("div", "ls"); p.append(tabs, box);
+      box.appendChild(el("p", "em", "Загружаю…"));
+      try {
+        const rows = await api(tab === "reports" ? "/api/moderation/reports" : "/api/moderation/log");
+        box.replaceChildren();
+        if (!rows.length) box.appendChild(el("p", "em", tab === "reports" ? "Жалоб пока нет." : "Журнал пуст."));
+        rows.forEach(r => {
+          const it = el("div", "mrow");
+          if (tab === "reports") {
+            it.append(el("b", "", `${({ message: "Сообщение", profile: "Профиль", post: "Пост", comment: "Комментарий" })[r.target_type] || r.target_type} · ${r.reason}`),
+              el("small", "", r.details || "без подробностей"), el("small", "", `${when(r.created_at)} · статус: ${({ open: "открыта", resolved: "решена", dismissed: "отклонена" })[r.status]}`));
+            if (r.status === "open") {
+              const acts = el("div", "macts");
+              [["resolved", "Решено"], ["dismissed", "Отклонить"]].forEach(([s, t]) => { const b = el("button", "", t); b.onclick = async () => { b.disabled = true; try { await api("/api/moderation/reports/" + r.id, { method: "POST", body: { status: s } }); draw(); } catch (e) { alert(e.message); b.disabled = false; } }; acts.appendChild(b); });
+              it.appendChild(acts);
+            }
+          } else it.append(el("b", "", r.action_type), el("small", "", `${when(r.created_at)} · ${r.target_id}`), r.note ? el("small", "", r.note) : "");
+          box.appendChild(it);
+        });
+      } catch (e) { box.replaceChildren(el("p", "em", e.message)); }
+    }
+    draw();
+  }
+
+  // ---------- личные сообщения ----------
+  function messenger(user) {
+    const me = user.id;
+    let msgs = [], blocked = new Set(), profiles = {}, openWith = null, query = "", found = [], pollT = null;
+    const fab = el("button"); fab.id = "pdmb"; fab.setAttribute("aria-label", "Сообщения");
+    fab.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+    const badge = el("span", "bd"); badge.hidden = true; fab.appendChild(badge);
+    const panel = el("div"); panel.id = "pdm"; panel.hidden = true;
+    document.body.append(fab, panel);
+
+    const partner = m => (m.sender_id === me ? m.recipient_id : m.sender_id);
+    const unreadCount = () => msgs.filter(m => m.recipient_id === me && !m.read_at).length;
+    const setBadge = n => { badge.hidden = !n; badge.textContent = n > 99 ? "99+" : n; };
+    const nameOf = id => (profiles[id] && profiles[id].nick) || (found.find(f => f.id === id) || {}).nick || "Участник";
+
+    async function loadAll() {
+      const [inbox, col] = await Promise.all([api("/api/messages/inbox"), api("/api/collections?name=profiles")]);
+      msgs = inbox.messages; blocked = new Set(inbox.blocked);
+      profiles = {}; col.docs.forEach(d => (profiles[d.path.split("/").pop()] = d.data || {}));
+      netOk();
+    }
+    async function refresh() { try { await loadAll(); setBadge(unreadCount()); if (!panel.hidden) render(); } catch { netBad(); } }
+
+    function head(title, onBack, extra) {
+      const h = el("div", "hd");
+      if (onBack) { const bk = el("button", "ic", "←"); bk.setAttribute("aria-label", "Назад"); bk.onclick = onBack; h.appendChild(bk); }
+      h.appendChild(el("h2", "", title));
+      if (extra) h.appendChild(extra);
+      const x = el("button", "ic", "✕"); x.setAttribute("aria-label", "Закрыть"); x.onclick = closePanel; h.appendChild(x);
+      return h;
+    }
+    function closePanel() { panel.hidden = true; openWith = null; clearInterval(pollT); pollT = null; }
+    function render() { openWith ? renderChat() : renderList(); }
+
+    function row(uid, sub, time, isNew, nick) {
+      const r = el("button", "rw"); const p = profiles[uid] || { nick };
+      const tx = el("span", "tx"); tx.append(el("b", "", (p && p.nick) || nick || "Участник"), el("small", "", sub));
+      r.append(avatar(p), tx);
+      if (time) r.appendChild(el("time", "", time));
+      if (isNew) r.appendChild(el("i", "nw"));
+      r.onclick = () => { openWith = uid; render(); };
+      return r;
+    }
+    let searchTimer = null;
+    function renderList() {
+      const keep = panel.querySelector("input"), had = keep && document.activeElement === keep;
+      panel.replaceChildren(head("Сообщения"));
+      const s = el("input"); s.placeholder = "Найти человека по имени"; s.value = query; s.maxLength = 40;
+      const box = el("div", "ls");
+      s.oninput = () => {
+        query = s.value; clearTimeout(searchTimer);
+        searchTimer = setTimeout(async () => {
+          if (query.trim().length < 2) { found = []; return fill(); }
+          try { found = await api("/api/users?q=" + encodeURIComponent(query.trim())); } catch { found = []; }
+          fill();
+        }, 250);
+        if (query.trim().length < 2) { found = []; fill(); }
+      };
+      panel.append(s, box);
+      function fill() {
+        box.replaceChildren();
+        if (query.trim().length >= 2) {
+          if (!found.length) box.appendChild(el("p", "em", "Никого не нашли."));
+          found.forEach(u => box.appendChild(row(u.id, u.bio || "Написать сообщение", "", false, u.nick)));
+          return;
+        }
+        const last = new Map(); msgs.forEach(m => last.set(partner(m), m));
+        const chats = [...last.entries()].sort((a, b) => new Date(b[1].created_at) - new Date(a[1].created_at));
+        if (!chats.length) box.appendChild(el("p", "em", "Пока нет переписок. Найди человека через поиск и напиши первым."));
+        chats.forEach(([uid, m]) => box.appendChild(row(uid, (m.sender_id === me ? "Ты: " : "") + m.body, when(m.created_at), msgs.some(x => x.sender_id === uid && x.recipient_id === me && !x.read_at))));
+      }
+      fill(); if (had) s.focus();
+    }
+
+    function reportDialog(uid, lastMsgId) {
+      const w = card(`<div class="k">ЖАЛОБА</div><h1>Пожаловаться</h1><p>Модераторы получат жалобу на ${esc(nameOf(uid))}.</p><form class="f">
+        <select name="r"><option value="spam">Спам</option><option value="harassment">Оскорбления или травля</option><option value="hate">Ненависть</option><option value="nudity">Неприемлемый контент</option><option value="impersonation">Выдаёт себя за другого</option><option value="other">Другое</option></select>
+        <input name="d" maxlength="500" placeholder="Подробности (по желанию)"><button class="p" type="submit">Отправить жалобу</button><button class="s" type="button">Отмена</button></form><div class="m"></div>`);
+      const f = w.querySelector("form"), h = formHelpers(w);
+      f.querySelector(".s").onclick = () => w.remove();
+      f.onsubmit = async e => {
+        e.preventDefault();
+        const r = await guarded(h, () => api("/api/reports", { method: "POST", body: { targetType: lastMsgId ? "message" : "profile", targetId: lastMsgId || uid, reason: f.r.value, details: f.d.value } }), "Жалоба отправлена. Спасибо!");
+        if (r) setTimeout(() => w.remove(), 1200);
+      };
+    }
+
+    function renderChat() {
+      const uid = openWith;
+      const old = panel.querySelector(".in textarea"), draft = old && panel.dataset.uid === uid ? old.value : "", hadFocus = old && document.activeElement === old;
+      const prevList = panel.querySelector(".ch"), stick = !prevList || prevList.scrollHeight - prevList.scrollTop - prevList.clientHeight < 80;
+      panel.dataset.uid = uid;
+      const isBlocked = blocked.has(uid);
+      const menu = el("button", "ic", "⋯"); menu.setAttribute("aria-label", "Действия");
+      menu.onclick = async () => {
+        const choice = prompt(`${nameOf(uid)}\n\n1 — ${isBlocked ? "Разблокировать" : "Заблокировать"}\n2 — Пожаловаться\n\nВведи номер:`);
+        if (choice === "1") {
+          try { await api("/api/blocks", { method: isBlocked ? "DELETE" : "POST", body: { userId: uid } }); isBlocked ? blocked.delete(uid) : blocked.add(uid); render(); } catch (e) { alert(e.message); }
+        } else if (choice === "2") {
+          const theirs = msgs.filter(m => m.sender_id === uid).pop();
+          reportDialog(uid, theirs && theirs.id);
+        }
+      };
+      panel.replaceChildren(head(nameOf(uid), () => { openWith = null; render(); }, menu));
+      const list = el("div", "ch");
+      const thread = msgs.filter(m => partner(m) === uid);
+      if (!thread.length) list.appendChild(el("p", "em", "Напиши первое сообщение."));
+      thread.forEach(m => {
+        const b = el("div", "bb" + (m.sender_id === me ? " me" : ""));
+        b.append(el("span", "", m.body), el("time", "", when(m.created_at)));
+        list.appendChild(b);
+      });
+      panel.appendChild(list);
+      if (isBlocked) panel.appendChild(el("p", "em", "Ты заблокировал(а) этого человека. Нажми «⋯», чтобы разблокировать."));
+      else {
+        const f = el("form", "in");
+        const t = el("textarea"); t.rows = 1; t.placeholder = "Сообщение"; t.maxLength = 2000;
+        const send = el("button", "p", "➤"); send.type = "submit"; send.setAttribute("aria-label", "Отправить");
+        t.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
+        f.onsubmit = async e => {
+          e.preventDefault();
+          const body = t.value.trim(); if (!body) return;
+          t.value = ""; send.disabled = true;
+          try { const m = await api("/api/messages", { method: "POST", body: { recipientId: uid, body } }); msgs.push(m); send.disabled = false; render(); panel.querySelector("textarea").focus(); }
+          catch (err) { send.disabled = false; t.value = body; alert("Не отправилось: " + err.message); }
+        };
+        t.value = draft; f.append(t, send); panel.appendChild(f);
+        if (hadFocus) t.focus();
+      }
+      if (stick) list.scrollTop = list.scrollHeight; else if (prevList) list.scrollTop = prevList.scrollTop;
+      if (thread.some(m => m.recipient_id === me && !m.read_at)) {
+        const now = new Date().toISOString();
+        msgs.forEach(m => { if (m.sender_id === uid && m.recipient_id === me && !m.read_at) m.read_at = now; });
+        setBadge(unreadCount());
+        api("/api/messages/read", { method: "POST", body: { senderId: uid } }).catch(() => {});
+      }
+    }
+
+    fab.onclick = async () => {
+      panel.hidden = false; openWith = null; query = ""; found = [];
+      panel.replaceChildren(head("Сообщения"), el("p", "em", "Загружаю…"));
+      await refresh(); if (panel.hidden) return; render();
+      clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === "visible" && !panel.hidden) refresh(); }, 6000);
+    };
+    refresh();
+    setInterval(async () => { if (document.visibilityState !== "visible" || !panel.hidden) return; try { const r = await api("/api/messages/unread"); setBadge(r.unread); } catch {} }, 20000);
+  }
+
+  // ---------- старт ----------
+  async function init() {
+    const token = getToken();
+    if (!token) return showLogin();
+    try {
+      const me = await api("/api/me");
+      current = me.user; resolveReady({ user: me.user });
+      accountMenu(me.user, me.ownerClaimable); messenger(me.user);
+    } catch (e) {
+      if (e.status === 401) { setToken(null); return showLogin(); }
+      showOffline(e.message);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
+
 </script>
 <script>(()=>{var y1=Object.create;var Bf=Object.defineProperty;var x1=Object.getOwnPropertyDescriptor;var S1=Object.getOwnPropertyNames;var z1=Object.getPrototypeOf,N1=Object.prototype.hasOwnProperty;var qe=(t,e)=>()=>{try{return e||t((e={exports:{}}).exports,e),e.exports}catch(a){throw e=0,a}};var E1=(t,e,a,l)=>{if(e&&typeof e=="object"||typeof e=="function")for(let n of S1(e))!N1.call(t,n)&&n!==a&&Bf(t,n,{get:()=>e[n],enumerable:!(l=x1(e,n))||l.enumerable});return t};var Y=(t,e,a)=>(a=t!=null?y1(z1(t)):{},E1(e||!t||!t.__esModule?Bf(a,"default",{value:t,enumerable:!0}):a,t));var Kf=qe(X=>{"use strict";var Uc=Symbol.for("react.transitional.element"),A1=Symbol.for("react.portal"),M1=Symbol.for("react.fragment"),T1=Symbol.for("react.strict_mode"),O1=Symbol.for("react.profiler"),w1=Symbol.for("react.consumer"),C1=Symbol.for("react.context"),D1=Symbol.for("react.forward_ref"),_1=Symbol.for("react.suspense"),U1=Symbol.for("react.memo"),jf=Symbol.for("react.lazy"),H1=Symbol.for("react.activity"),Lf=Symbol.iterator;function R1(t){return t===null||typeof t!="object"?null:(t=Lf&&t[Lf]||t["@@iterator"],typeof t=="function"?t:null)}var Gf={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},Xf=Object.assign,Qf={};function El(t,e,a){this.props=t,this.context=e,this.refs=Qf,this.updater=a||Gf}El.prototype.isReactComponent={};El.prototype.setState=function(t,e){if(typeof t!="object"&&typeof t!="function"&&t!=null)throw Error("takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,t,e,"setState")};El.prototype.forceUpdate=function(t){this.updater.enqueueForceUpdate(this,t,"forceUpdate")};function Zf(){}Zf.prototype=El.prototype;function Hc(t,e,a){this.props=t,this.context=e,this.refs=Qf,this.updater=a||Gf}var Rc=Hc.prototype=new Zf;Rc.constructor=Hc;Xf(Rc,El.prototype);Rc.isPureReactComponent=!0;var qf=Array.isArray;function _c(){}var pt={H:null,A:null,T:null,S:null},Vf=Object.prototype.hasOwnProperty;function Bc(t,e,a){var l=a.ref;return{$$typeof:Uc,type:t,key:e,ref:l!==void 0?l:null,props:a}}function B1(t,e){return Bc(t.type,e,t.props)}function Lc(t){return typeof t=="object"&&t!==null&&t.$$typeof===Uc}function L1(t){var e={"=":"=0",":":"=2"};return"$"+t.replace(/[=:]/g,function(a){return e[a]})}var kf=/\/+/g;function Dc(t,e){return typeof t=="object"&&t!==null&&t.key!=null?L1(""+t.key):e.toString(36)}function q1(t){switch(t.status){case"fulfilled":return t.value;case"rejected":throw t.reason;default:switch(typeof t.status=="string"?t.then(_c,_c):(t.status="pending",t.then(function(e){t.status==="pending"&&(t.status="fulfilled",t.value=e)},function(e){t.status==="pending"&&(t.status="rejected",t.reason=e)})),t.status){case"fulfilled":return t.value;case"rejected":throw t.reason}}throw t}function Nl(t,e,a,l,n){var i=typeof t;(i==="undefined"||i==="boolean")&&(t=null);var u=!1;if(t===null)u=!0;else switch(i){case"bigint":case"string":case"number":u=!0;break;case"object":switch(t.$$typeof){case Uc:case A1:u=!0;break;case jf:return u=t._init,Nl(u(t._payload),e,a,l,n)}}if(u)return n=n(t),u=l===""?"."+Dc(t,0):l,qf(n)?(a="",u!=null&&(a=u.replace(kf,"$&/")+"/"),Nl(n,e,a,"",function(r){return r})):n!=null&&(Lc(n)&&(n=B1(n,a+(n.key==null||t&&t.key===n.key?"":(""+n.key).replace(kf,"$&/")+"/")+u)),e.push(n)),1;u=0;var c=l===""?".":l+":";if(qf(t))for(var o=0;o<t.length;o++)l=t[o],i=c+Dc(l,o),u+=Nl(l,e,a,i,n);else if(o=R1(t),typeof o=="function")for(t=o.call(t),o=0;!(l=t.next()).done;)l=l.value,i=c+Dc(l,o++),u+=Nl(l,e,a,i,n);else if(i==="object"){if(typeof t.then=="function")return Nl(q1(t),e,a,l,n);throw e=String(t),Error("Objects are not valid as a React child (found: "+(e==="[object Object]"?"object with keys {"+Object.keys(t).join(", ")+"}":e)+"). If you meant to render a collection of children, use an array instead.")}return u}function ji(t,e,a){if(t==null)return t;var l=[],n=0;return Nl(t,l,"","",function(i){return e.call(a,i,n++)}),l}function k1(t){if(t._status===-1){var e=t._result;e=e(),e.then(function(a){(t._status===0||t._status===-1)&&(t._status=1,t._result=a)},function(a){(t._status===0||t._status===-1)&&(t._status=2,t._result=a)}),t._status===-1&&(t._status=0,t._result=e)}if(t._status===1)return t._result.default;throw t._result}var Yf=typeof reportError=="function"?reportError:function(t){if(typeof window=="object"&&typeof window.ErrorEvent=="function"){var e=new window.ErrorEvent("error",{bubbles:!0,cancelable:!0,message:typeof t=="object"&&t!==null&&typeof t.message=="string"?String(t.message):String(t),error:t});if(!window.dispatchEvent(e))return}else if(typeof process=="object"&&typeof process.emit=="function"){process.emit("uncaughtException",t);return}console.error(t)},Y1={map:ji,forEach:function(t,e,a){ji(t,function(){e.apply(this,arguments)},a)},count:function(t){var e=0;return ji(t,function(){e++}),e},toArray:function(t){return ji(t,function(e){return e})||[]},only:function(t){if(!Lc(t))throw Error("React.Children.only expected to receive a single React element child.");return t}};X.Activity=H1;X.Children=Y1;X.Component=El;X.Fragment=M1;X.Profiler=O1;X.PureComponent=Hc;X.StrictMode=T1;X.Suspense=_1;X.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=pt;X.__COMPILER_RUNTIME={__proto__:null,c:function(t){return pt.H.useMemoCache(t)}};X.cache=function(t){return function(){return t.apply(null,arguments)}};X.cacheSignal=function(){return null};X.cloneElement=function(t,e,a){if(t==null)throw Error("The argument must be a React element, but you passed "+t+".");var l=Xf({},t.props),n=t.key;if(e!=null)for(i in e.key!==void 0&&(n=""+e.key),e)!Vf.call(e,i)||i==="key"||i==="__self"||i==="__source"||i==="ref"&&e.ref===void 0||(l[i]=e[i]);var i=arguments.length-2;if(i===1)l.children=a;else if(1<i){for(var u=Array(i),c=0;c<i;c++)u[c]=arguments[c+2];l.children=u}return Bc(t.type,n,l)};X.createContext=function(t){return t={$$typeof:C1,_currentValue:t,_currentValue2:t,_threadCount:0,Provider:null,Consumer:null},t.Provider=t,t.Consumer={$$typeof:w1,_context:t},t};X.createElement=function(t,e,a){var l,n={},i=null;if(e!=null)for(l in e.key!==void 0&&(i=""+e.key),e)Vf.call(e,l)&&l!=="key"&&l!=="__self"&&l!=="__source"&&(n[l]=e[l]);var u=arguments.length-2;if(u===1)n.children=a;else if(1<u){for(var c=Array(u),o=0;o<u;o++)c[o]=arguments[o+2];n.children=c}if(t&&t.defaultProps)for(l in u=t.defaultProps,u)n[l]===void 0&&(n[l]=u[l]);return Bc(t,i,n)};X.createRef=function(){return{current:null}};X.forwardRef=function(t){return{$$typeof:D1,render:t}};X.isValidElement=Lc;X.lazy=function(t){return{$$typeof:jf,_payload:{_status:-1,_result:t},_init:k1}};X.memo=function(t,e){return{$$typeof:U1,type:t,compare:e===void 0?null:e}};X.startTransition=function(t){var e=pt.T,a={};pt.T=a;try{var l=t(),n=pt.S;n!==null&&n(a,l),typeof l=="object"&&l!==null&&typeof l.then=="function"&&l.then(_c,Yf)}catch(i){Yf(i)}finally{e!==null&&a.types!==null&&(e.types=a.types),pt.T=e}};X.unstable_useCacheRefresh=function(){return pt.H.useCacheRefresh()};X.use=function(t){return pt.H.use(t)};X.useActionState=function(t,e,a){return pt.H.useActionState(t,e,a)};X.useCallback=function(t,e){return pt.H.useCallback(t,e)};X.useContext=function(t){return pt.H.useContext(t)};X.useDebugValue=function(){};X.useDeferredValue=function(t,e){return pt.H.useDeferredValue(t,e)};X.useEffect=function(t,e){return pt.H.useEffect(t,e)};X.useEffectEvent=function(t){return pt.H.useEffectEvent(t)};X.useId=function(){return pt.H.useId()};X.useImperativeHandle=function(t,e,a){return pt.H.useImperativeHandle(t,e,a)};X.useInsertionEffect=function(t,e){return pt.H.useInsertionEffect(t,e)};X.useLayoutEffect=function(t,e){return pt.H.useLayoutEffect(t,e)};X.useMemo=function(t,e){return pt.H.useMemo(t,e)};X.useOptimistic=function(t,e){return pt.H.useOptimistic(t,e)};X.useReducer=function(t,e,a){return pt.H.useReducer(t,e,a)};X.useRef=function(t){return pt.H.useRef(t)};X.useState=function(t){return pt.H.useState(t)};X.useSyncExternalStore=function(t,e,a){return pt.H.useSyncExternalStore(t,e,a)};X.useTransition=function(){return pt.H.useTransition()};X.version="19.2.8"});var Rt=qe((Rv,Jf)=>{"use strict";Jf.exports=Kf()});var nr=qe(xt=>{"use strict";function jc(t,e){var a=t.length;t.push(e);t:for(;0<a;){var l=a-1>>>1,n=t[l];if(0<Gi(n,e))t[l]=e,t[a]=n,a=l;else break t}}function ke(t){return t.length===0?null:t[0]}function Qi(t){if(t.length===0)return null;var e=t[0],a=t.pop();if(a!==e){t[0]=a;t:for(var l=0,n=t.length,i=n>>>1;l<i;){var u=2*(l+1)-1,c=t[u],o=u+1,r=t[o];if(0>Gi(c,a))o<n&&0>Gi(r,c)?(t[l]=r,t[o]=a,l=o):(t[l]=c,t[u]=a,l=u);else if(o<n&&0>Gi(r,a))t[l]=r,t[o]=a,l=o;else break t}}return e}function Gi(t,e){var a=t.sortIndex-e.sortIndex;return a!==0?a:t.id-e.id}xt.unstable_now=void 0;typeof performance=="object"&&typeof performance.now=="function"?($f=performance,xt.unstable_now=function(){return $f.now()}):(qc=Date,Wf=qc.now(),xt.unstable_now=function(){return qc.now()-Wf});var $f,qc,Wf,Je=[],ga=[],j1=1,ze=null,Jt=3,Gc=!1,Cn=!1,Dn=!1,Xc=!1,Pf=typeof setTimeout=="function"?setTimeout:null,tr=typeof clearTimeout=="function"?clearTimeout:null,Ff=typeof setImmediate!="undefined"?setImmediate:null;function Xi(t){for(var e=ke(ga);e!==null;){if(e.callback===null)Qi(ga);else if(e.startTime<=t)Qi(ga),e.sortIndex=e.expirationTime,jc(Je,e);else break;e=ke(ga)}}function Qc(t){if(Dn=!1,Xi(t),!Cn)if(ke(Je)!==null)Cn=!0,Ml||(Ml=!0,Al());else{var e=ke(ga);e!==null&&Zc(Qc,e.startTime-t)}}var Ml=!1,_n=-1,er=5,ar=-1;function lr(){return Xc?!0:!(xt.unstable_now()-ar<er)}function kc(){if(Xc=!1,Ml){var t=xt.unstable_now();ar=t;var e=!0;try{t:{Cn=!1,Dn&&(Dn=!1,tr(_n),_n=-1),Gc=!0;var a=Jt;try{e:{for(Xi(t),ze=ke(Je);ze!==null&&!(ze.expirationTime>t&&lr());){var l=ze.callback;if(typeof l=="function"){ze.callback=null,Jt=ze.priorityLevel;var n=l(ze.expirationTime<=t);if(t=xt.unstable_now(),typeof n=="function"){ze.callback=n,Xi(t),e=!0;break e}ze===ke(Je)&&Qi(Je),Xi(t)}else Qi(Je);ze=ke(Je)}if(ze!==null)e=!0;else{var i=ke(ga);i!==null&&Zc(Qc,i.startTime-t),e=!1}}break t}finally{ze=null,Jt=a,Gc=!1}e=void 0}}finally{e?Al():Ml=!1}}}var Al;typeof Ff=="function"?Al=function(){Ff(kc)}:typeof MessageChannel!="undefined"?(Yc=new MessageChannel,If=Yc.port2,Yc.port1.onmessage=kc,Al=function(){If.postMessage(null)}):Al=function(){Pf(kc,0)};var Yc,If;function Zc(t,e){_n=Pf(function(){t(xt.unstable_now())},e)}xt.unstable_IdlePriority=5;xt.unstable_ImmediatePriority=1;xt.unstable_LowPriority=4;xt.unstable_NormalPriority=3;xt.unstable_Profiling=null;xt.unstable_UserBlockingPriority=2;xt.unstable_cancelCallback=function(t){t.callback=null};xt.unstable_forceFrameRate=function(t){0>t||125<t?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):er=0<t?Math.floor(1e3/t):5};xt.unstable_getCurrentPriorityLevel=function(){return Jt};xt.unstable_next=function(t){switch(Jt){case 1:case 2:case 3:var e=3;break;default:e=Jt}var a=Jt;Jt=e;try{return t()}finally{Jt=a}};xt.unstable_requestPaint=function(){Xc=!0};xt.unstable_runWithPriority=function(t,e){switch(t){case 1:case 2:case 3:case 4:case 5:break;default:t=3}var a=Jt;Jt=t;try{return e()}finally{Jt=a}};xt.unstable_scheduleCallback=function(t,e,a){var l=xt.unstable_now();switch(typeof a=="object"&&a!==null?(a=a.delay,a=typeof a=="number"&&0<a?l+a:l):a=l,t){case 1:var n=-1;break;case 2:n=250;break;case 5:n=1073741823;break;case 4:n=1e4;break;default:n=5e3}return n=a+n,t={id:j1++,callback:e,priorityLevel:t,startTime:a,expirationTime:n,sortIndex:-1},a>l?(t.sortIndex=a,jc(ga,t),ke(Je)===null&&t===ke(ga)&&(Dn?(tr(_n),_n=-1):Dn=!0,Zc(Qc,a-l))):(t.sortIndex=n,jc(Je,t),Cn||Gc||(Cn=!0,Ml||(Ml=!0,Al()))),t};xt.unstable_shouldYield=lr;xt.unstable_wrapCallback=function(t){var e=Jt;return function(){var a=Jt;Jt=e;try{return t.apply(this,arguments)}finally{Jt=a}}}});var ur=qe((Lv,ir)=>{"use strict";ir.exports=nr()});var or=qe(Wt=>{"use strict";var G1=Rt();function cr(t){var e="https://react.dev/errors/"+t;if(1<arguments.length){e+="?args[]="+encodeURIComponent(arguments[1]);for(var a=2;a<arguments.length;a++)e+="&args[]="+encodeURIComponent(arguments[a])}return"Minified React error #"+t+"; visit "+e+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function va(){}var $t={d:{f:va,r:function(){throw Error(cr(522))},D:va,C:va,L:va,m:va,X:va,S:va,M:va},p:0,findDOMNode:null},X1=Symbol.for("react.portal");function Q1(t,e,a){var l=3<arguments.length&&arguments[3]!==void 0?arguments[3]:null;return{$$typeof:X1,key:l==null?null:""+l,children:t,containerInfo:e,implementation:a}}var Un=G1.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;function Zi(t,e){if(t==="font")return"";if(typeof e=="string")return e==="use-credentials"?e:""}Wt.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=$t;Wt.createPortal=function(t,e){var a=2<arguments.length&&arguments[2]!==void 0?arguments[2]:null;if(!e||e.nodeType!==1&&e.nodeType!==9&&e.nodeType!==11)throw Error(cr(299));return Q1(t,e,null,a)};Wt.flushSync=function(t){var e=Un.T,a=$t.p;try{if(Un.T=null,$t.p=2,t)return t()}finally{Un.T=e,$t.p=a,$t.d.f()}};Wt.preconnect=function(t,e){typeof t=="string"&&(e?(e=e.crossOrigin,e=typeof e=="string"?e==="use-credentials"?e:"":void 0):e=null,$t.d.C(t,e))};Wt.prefetchDNS=function(t){typeof t=="string"&&$t.d.D(t)};Wt.preinit=function(t,e){if(typeof t=="string"&&e&&typeof e.as=="string"){var a=e.as,l=Zi(a,e.crossOrigin),n=typeof e.integrity=="string"?e.integrity:void 0,i=typeof e.fetchPriority=="string"?e.fetchPriority:void 0;a==="style"?$t.d.S(t,typeof e.precedence=="string"?e.precedence:void 0,{crossOrigin:l,integrity:n,fetchPriority:i}):a==="script"&&$t.d.X(t,{crossOrigin:l,integrity:n,fetchPriority:i,nonce:typeof e.nonce=="string"?e.nonce:void 0})}};Wt.preinitModule=function(t,e){if(typeof t=="string")if(typeof e=="object"&&e!==null){if(e.as==null||e.as==="script"){var a=Zi(e.as,e.crossOrigin);$t.d.M(t,{crossOrigin:a,integrity:typeof e.integrity=="string"?e.integrity:void 0,nonce:typeof e.nonce=="string"?e.nonce:void 0})}}else e==null&&$t.d.M(t)};Wt.preload=function(t,e){if(typeof t=="string"&&typeof e=="object"&&e!==null&&typeof e.as=="string"){var a=e.as,l=Zi(a,e.crossOrigin);$t.d.L(t,a,{crossOrigin:l,integrity:typeof e.integrity=="string"?e.integrity:void 0,nonce:typeof e.nonce=="string"?e.nonce:void 0,type:typeof e.type=="string"?e.type:void 0,fetchPriority:typeof e.fetchPriority=="string"?e.fetchPriority:void 0,referrerPolicy:typeof e.referrerPolicy=="string"?e.referrerPolicy:void 0,imageSrcSet:typeof e.imageSrcSet=="string"?e.imageSrcSet:void 0,imageSizes:typeof e.imageSizes=="string"?e.imageSizes:void 0,media:typeof e.media=="string"?e.media:void 0})}};Wt.preloadModule=function(t,e){if(typeof t=="string")if(e){var a=Zi(e.as,e.crossOrigin);$t.d.m(t,{as:typeof e.as=="string"&&e.as!=="script"?e.as:void 0,crossOrigin:a,integrity:typeof e.integrity=="string"?e.integrity:void 0})}else $t.d.m(t)};Wt.requestFormReset=function(t){$t.d.r(t)};Wt.unstable_batchedUpdates=function(t,e){return t(e)};Wt.useFormState=function(t,e,a){return Un.H.useFormState(t,e,a)};Wt.useFormStatus=function(){return Un.H.useHostTransitionStatus()};Wt.version="19.2.8"});var rr=qe((kv,fr)=>{"use strict";function sr(){if(!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__=="undefined"||typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE!="function"))try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(sr)}catch(t){console.error(t)}}sr(),fr.exports=or()});var Np=qe(gc=>{"use strict";var _t=ur(),Ld=Rt(),Z1=rr();function y(t){var e="https://react.dev/errors/"+t;if(1<arguments.length){e+="?args[]="+encodeURIComponent(arguments[1]);for(var a=2;a<arguments.length;a++)e+="&args[]="+encodeURIComponent(arguments[a])}return"Minified React error #"+t+"; visit "+e+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function qd(t){return!(!t||t.nodeType!==1&&t.nodeType!==9&&t.nodeType!==11)}function yi(t){var e=t,a=t;if(t.alternate)for(;e.return;)e=e.return;else{t=e;do e=t,(e.flags&4098)!==0&&(a=e.return),t=e.return;while(t)}return e.tag===3?a:null}function kd(t){if(t.tag===13){var e=t.memoizedState;if(e===null&&(t=t.alternate,t!==null&&(e=t.memoizedState)),e!==null)return e.dehydrated}return null}function Yd(t){if(t.tag===31){var e=t.memoizedState;if(e===null&&(t=t.alternate,t!==null&&(e=t.memoizedState)),e!==null)return e.dehydrated}return null}function dr(t){if(yi(t)!==t)throw Error(y(188))}function V1(t){var e=t.alternate;if(!e){if(e=yi(t),e===null)throw Error(y(188));return e!==t?null:t}for(var a=t,l=e;;){var n=a.return;if(n===null)break;var i=n.alternate;if(i===null){if(l=n.return,l!==null){a=l;continue}break}if(n.child===i.child){for(i=n.child;i;){if(i===a)return dr(n),t;if(i===l)return dr(n),e;i=i.sibling}throw Error(y(188))}if(a.return!==l.return)a=n,l=i;else{for(var u=!1,c=n.child;c;){if(c===a){u=!0,a=n,l=i;break}if(c===l){u=!0,l=n,a=i;break}c=c.sibling}if(!u){for(c=i.child;c;){if(c===a){u=!0,a=i,l=n;break}if(c===l){u=!0,l=i,a=n;break}c=c.sibling}if(!u)throw Error(y(189))}}if(a.alternate!==l)throw Error(y(190))}if(a.tag!==3)throw Error(y(188));return a.stateNode.current===a?t:e}function jd(t){var e=t.tag;if(e===5||e===26||e===27||e===6)return t;for(t=t.child;t!==null;){if(e=jd(t),e!==null)return e;t=t.sibling}return null}var vt=Object.assign,K1=Symbol.for("react.element"),Vi=Symbol.for("react.transitional.element"),jn=Symbol.for("react.portal"),_l=Symbol.for("react.fragment"),Gd=Symbol.for("react.strict_mode"),Mo=Symbol.for("react.profiler"),Xd=Symbol.for("react.consumer"),aa=Symbol.for("react.context"),Ss=Symbol.for("react.forward_ref"),To=Symbol.for("react.suspense"),Oo=Symbol.for("react.suspense_list"),zs=Symbol.for("react.memo"),ba=Symbol.for("react.lazy"),wo=Symbol.for("react.activity"),J1=Symbol.for("react.memo_cache_sentinel"),mr=Symbol.iterator;function Hn(t){return t===null||typeof t!="object"?null:(t=mr&&t[mr]||t["@@iterator"],typeof t=="function"?t:null)}var $1=Symbol.for("react.client.reference");function Co(t){if(t==null)return null;if(typeof t=="function")return t.$$typeof===$1?null:t.displayName||t.name||null;if(typeof t=="string")return t;switch(t){case _l:return"Fragment";case Mo:return"Profiler";case Gd:return"StrictMode";case To:return"Suspense";case Oo:return"SuspenseList";case wo:return"Activity"}if(typeof t=="object")switch(t.$$typeof){case jn:return"Portal";case aa:return t.displayName||"Context";case Xd:return(t._context.displayName||"Context")+".Consumer";case Ss:var e=t.render;return t=t.displayName,t||(t=e.displayName||e.name||"",t=t!==""?"ForwardRef("+t+")":"ForwardRef"),t;case zs:return e=t.displayName||null,e!==null?e:Co(t.type)||"Memo";case ba:e=t._payload,t=t._init;try{return Co(t(e))}catch{}}return null}var Gn=Array.isArray,q=Ld.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,et=Z1.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,Pa={pending:!1,data:null,method:null,action:null},Do=[],Ul=-1;function Qe(t){return{current:t}}function qt(t){0>Ul||(t.current=Do[Ul],Do[Ul]=null,Ul--)}function mt(t,e){Ul++,Do[Ul]=t.current,t.current=e}var Xe=Qe(null),ii=Qe(null),wa=Qe(null),Au=Qe(null);function Mu(t,e){switch(mt(wa,e),mt(ii,t),mt(Xe,null),e.nodeType){case 9:case 11:t=(t=e.documentElement)&&(t=t.namespaceURI)?xd(t):0;break;default:if(t=e.tagName,e=e.namespaceURI)e=xd(e),t=sp(e,t);else switch(t){case"svg":t=1;break;case"math":t=2;break;default:t=0}}qt(Xe),mt(Xe,t)}function Fl(){qt(Xe),qt(ii),qt(wa)}function _o(t){t.memoizedState!==null&&mt(Au,t);var e=Xe.current,a=sp(e,t.type);e!==a&&(mt(ii,t),mt(Xe,a))}function Tu(t){ii.current===t&&(qt(Xe),qt(ii)),Au.current===t&&(qt(Au),gi._currentValue=Pa)}var Vc,pr;function $a(t){if(Vc===void 0)try{throw Error()}catch(a){var e=a.stack.trim().match(/\n( *(at )?)/);Vc=e&&e[1]||"",pr=-1<a.stack.indexOf(`
     at`)?" (<anonymous>)":-1<a.stack.indexOf("@")?"@unknown:0:0":""}return`
