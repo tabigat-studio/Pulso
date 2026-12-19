@@ -221,7 +221,7 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
       <form class="f" novalidate>
         <input name="e" type="email" placeholder="Почта" autocomplete="email" required>
         <input name="pw" type="password" placeholder="Пароль (от 10 символов)" autocomplete="current-password" minlength="10" required>
-        <div class="family-note">🔒 PULSO — закрытая семейная сеть. Новая регистрация отключена.</div>
+        <div class="family-note" style="padding:11px 13px;border:1px solid rgba(183,247,107,.18);border-radius:10px;background:rgba(183,247,107,.07);color:#c8d8ba;font-size:12px;line-height:1.5">🔒 PULSO — закрытая семейная сеть. Новая регистрация отключена.</div>
         <button class="p" type="submit">Войти</button>
         
         <button class="l" type="button" data-a="forgot">Забыл пароль?</button>
@@ -230,16 +230,7 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
     const f = w.querySelector("form"), h = formHelpers(w);
     const creds = () => ({ email: f.e.value.trim(), password: f.pw.value });
     const check = () => { if (!f.e.value.trim() || f.pw.value.length < 10) { h.say("Введи почту и пароль (от 10 символов).", true); return false; } return true; };
-    f.querySelector('[data-a="signup"]').onclick = async () => {
-      if (!check()) return;
-      if (!f.age.checked) return h.say("Поставь галочку, что тебе есть 13 лет.", true);
-      const r = await guarded(h, () => api("/api/register", { method: "POST", body: creds() }));
-      if (!r) return;
-      w.remove();
-      if (r.needsVerification) showVerify(creds().email, r.message);
-      else if (r.recoveryCode) showRecovery(r.recoveryCode, () => finishAuth(r));
-      else finishAuth(r);
-    };
+    // Саморегистрация отключена: аккаунты добавляются только по приглашению владельца.
     f.querySelector('[data-a="forgot"]').onclick = () => { w.remove(); showForgot(f.e.value.trim()); };
     // вход; если сервер просит подтвердить почту, показываем ввод кода
     f.onsubmit = async ev => {
