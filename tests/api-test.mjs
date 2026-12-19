@@ -45,6 +45,8 @@ ok("не пишет mod/ (не модератор)", (await put(tb, `mod/${bId}`
 ok("не пишет чужую ленту", (await put(tb, `feed/${cId}`, { posts: [] })).s === 403);
 ok("не пишет чужой профиль", (await put(tb, `profiles/${aId}`, { nick: "hacked" })).s === 403);
 ok("свою ленту пишет", (await put(tb, `feed/${bId}`, { posts: [{ id: "p1", text: "привет", t: Date.now() }] })).s === 200);
+ok("документ больше старого лимита 200 КБ сохраняется", (await put(tb, `pics/${bId}`, { data: "x".repeat(200001) })).s === 200);
+await put(tb, `pics/${bId}`, null);
 ok("неизвестная коллекция отклонена", (await put(tb, `evil/${bId}`, { a: 1 })).s === 400);
 ok("path traversal отклонён", (await call("GET", "/api/docs?path=" + encodeURIComponent("feed/../owner/admins"), null, tb)).s === 400);
 ok("SQL-инъекция в пути отклонена", (await call("GET", "/api/docs?path=" + encodeURIComponent("feed/x' OR '1'='1"), null, tb)).s === 400);
