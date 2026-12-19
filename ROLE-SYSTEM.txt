@@ -1,8 +1,15 @@
 PULSO — ROLE SYSTEM (Tabigat Studio)
 
-OWNER: Daniel. The only owner is the Supabase-authenticated account whose
-verified email is configured in pulso_is_owner() and ownerEmail. A display name is
-not proof of ownership. Never share the owner login or email verification access.
+Project owner display name: Daniel.
+There must be exactly one account with the OWNER role. The display name, username,
+or a claim in a profile is not proof of account ownership.
+
+Current implementation:
+- Authentication and sessions: Cloudflare Worker (pulso).
+- Persistent data: Cloudflare D1 database (pulso-db).
+- Role assignments: user_roles table in D1.
+- The deployed Worker is connected to D1 through DB and PULSO_DB bindings.
+- This project does not use Supabase for its current authentication or role storage.
 
 Roles:
 - OWNER — full control; only OWNER can appoint/remove moderators.
@@ -11,16 +18,23 @@ Roles:
 - JUNIOR_MOD — junior moderator.
 - USER — regular member.
 
-Role changes are written to the owner's grants document. Supabase RLS blocks
-other accounts from writing owner/grants documents. The client also checks OWNER
-before offering role-management actions.
+Security requirements:
+- Role changes must be authorized and enforced server-side by the Worker.
+- Never trust client-side role labels or profile display names.
+- Preserve the single-OWNER invariant.
+- Do not transfer or remove the current OWNER until Daniel explicitly identifies
+  the account he controls. A transfer must be atomic, audited, and verified.
+- Never put passwords, session secrets, setup codes, or API tokens in GitHub.
+
+Operational note (verified 2026-12-19):
+- The D1 database currently contains an account with OWNER and another account with USER.
+- The existing OWNER is not yet confirmed as Daniel's account.
+- The intended public owner name is Daniel, but the account-to-person mapping remains pending.
+- Do not infer identity from username or email prefix.
 
 Usernames:
-- The public profile name (nick) is unique without regard to uppercase/lowercase.
-- PostgreSQL enforces uniqueness with a unique index.
-- If an existing duplicate nickname prevents the index from being created, resolve
-  the duplicate profile names before rerunning the index statement.
+- Public profile names should be unique case-insensitively, enforced by the database.
 
 Avatars:
-- Users can upload PNG/JPG/WEBP/GIF profile images.
-- The browser resizes/compresses the image before saving it in the profile record.
+- The client may resize/compress supported image files before upload.
+- Validate file type, size, and ownership server-side before accepting stored avatar data.
