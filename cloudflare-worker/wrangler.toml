@@ -2,7 +2,7 @@ name = "pulso"
 main = "worker.js"
 compatibility_date = "2025-01-01"
 
-# ВАЖНО: впиши database_id своей базы pulso-db (Cloudflare -> D1 -> pulso-db -> Database ID).
+# Production D1 database ID is configured below. Verify account and database before deploying elsewhere.
 # Две привязки к одной базе оставлены специально: Worker принимает любую из них.
 [[d1_databases]]
 binding = "DB"
