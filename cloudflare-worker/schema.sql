@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS users (
   email_verified INTEGER NOT NULL DEFAULT 0 CHECK (email_verified IN (0,1)),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','deleted')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  password_iter INTEGER NOT NULL DEFAULT 100000,
+  recovery_hash TEXT
 );
 
 CREATE TABLE IF NOT EXISTS profiles (
@@ -30,7 +32,7 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE TABLE IF NOT EXISTS user_roles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   role TEXT NOT NULL DEFAULT 'user'
-    CHECK (role IN ('owner','senior_moderator','moderator','junior_moderator','user')),
+    CHECK (role IN ('owner','admin','senior_moderator','moderator','junior_moderator','user')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
@@ -102,7 +104,7 @@ CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications(user_id, crea
 CREATE TABLE IF NOT EXISTS reports (
   id TEXT PRIMARY KEY,
   reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  target_type TEXT NOT NULL CHECK (target_type IN ('post','profile','comment')),
+  target_type TEXT NOT NULL CHECK (target_type IN ('post','profile','comment','message')),
   target_id TEXT NOT NULL,
   reason TEXT NOT NULL CHECK (reason IN ('spam','harassment','hate','nudity','impersonation','other')),
   details TEXT NOT NULL DEFAULT '' CHECK (length(details) <= 500),
@@ -131,6 +133,41 @@ CREATE TABLE IF NOT EXISTS user_blocks (
   CHECK (blocker_id <> blocked_id)
 );
 
+
+-- Security and sync tables (PULSO 1.1)
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at TEXT NOT NULL,
+  user_agent TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS sessions_exp_idx ON sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL CHECK (purpose IN ('verify','reset')),
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS email_codes_user_idx ON email_codes(user_id,purpose);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  k TEXT PRIMARY KEY,
+  n INTEGER NOT NULL,
+  exp INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limits_exp_idx ON rate_limits(exp);
+
+CREATE TABLE IF NOT EXISTS collection_rev (
+  name TEXT PRIMARY KEY,
+  rev INTEGER NOT NULL DEFAULT 0
+);
+
 -- Prevent client-side role escalation by design: Worker must never expose generic writes to user_roles.
 -- The Worker exposes role changes only after checking caller role = owner.
 
@@ -139,7 +176,7 @@ CREATE TABLE IF NOT EXISTS user_blocks (
 CREATE TABLE IF NOT EXISTS pulso_docs (
   path TEXT PRIMARY KEY,
   parent TEXT NOT NULL,
-  data TEXT NOT NULL CHECK (length(data) <= 200000),
+  data TEXT NOT NULL CHECK (length(data) <= 1000000),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS pulso_docs_parent_idx ON pulso_docs(parent);
