@@ -319,11 +319,11 @@ async function writeDoc(env, user, req, parts, data) {
 // Conservative server-side text gate for public family content. It blocks explicit abuse/threats,
 // not ordinary disagreement. Owner/moderators still review reports and context.
 const FAMILY_BLOCK_PATTERNS = [
-  /\b(?:kill yourself|go die|i will kill you|i'll kill you)\\b/i,
+  /\b(?:kill yourself|go die|i will kill you|i'll kill you)\b/i,
   /(?:убью тебя|убейся|сдохни|я тебя убью|желаю смерти)/i,
   /(?:порно|порнография|секс-услуги|эротик[аи])/i,
-  /\b(?:porn|xxx|nudes?)\\b/i,
-  /(?:расистск|нацистск|террористическ)[\\p{L}]*/iu
+  /\b(?:porn|xxx|nudes?)\b/i,
+  /(?:расистск|нацистск|террористическ)[\p{L}]*/iu
 ];
 function textGate(value) {
   const found = [];
