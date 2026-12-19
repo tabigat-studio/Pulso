@@ -334,38 +334,8 @@ export default {
 
       // ===== регистрация и вход =====
       if (path === "/api/register" && m === "POST") {
-        // PULSO is a private family network. Public self-registration is disabled server-side.
+        // Закрытая семейная сеть: создание аккаунтов только через одобренное владельцем приглашение.
         return send({ error: "Регистрация закрыта. Доступ выдаётся только по семейному приглашению." }, 403);
-        await rateLimit(env, "reg:" + ip, 10, 3600);
-        const b = await readJson(req);
-        if (!validEmail(b.email)) throw bad("Введи настоящую почту.");
-        if (!validPassword(b.password)) throw bad("Пароль должен быть от 10 символов.");
-        const email = normEmail(b.email), id = uuid(), p = await hashPassword(b.password);
-        const recovery = mailEnabled(env) ? null : (randomToken(9).replace(/[-_]/g, "x").toUpperCase().match(/.{1,5}/g) || []).join("-");
-        let uname = email.split("@")[0].replace(/[^A-Za-z0-9_.]/g, "").slice(0, 16);
-        if (uname.length < 3) uname = (uname + "user").slice(0, 8);
-        let created = false;
-        for (let i = 0; i < 5 && !created; i++) {
-          const candidate = i === 0 ? uname : uname + Math.floor(Math.random() * 9000 + 1000);
-          try {
-            await env.DB.batch([
-              env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,password_iter,email_verified,recovery_hash) VALUES(?,?,?,?,?,0,?)")
-                .bind(id, email, p.hash, p.salt, p.iter, recovery ? await hmac(env.SESSION_SECRET, "rec:" + recovery) : null),
-              env.DB.prepare("INSERT INTO profiles(user_id,username,display_name) VALUES(?,?,?)").bind(id, candidate, candidate),
-              env.DB.prepare("INSERT INTO user_roles(user_id,role) VALUES(?,'user')").bind(id)
-            ]);
-            created = true;
-          } catch (e) {
-            if (/users\.email|email/i.test(String(e.message)) && /UNIQUE/i.test(String(e.message))) throw new HttpError(409, "Эта почта уже зарегистрирована.");
-            if (i === 4) throw new HttpError(409, "Не получилось создать аккаунт. Попробуй другую почту.");
-          }
-        }
-        if (mailEnabled(env)) {
-          const sent = await issueCode(env, id, email, "verify");
-          return send({ needsVerification: true, mailSent: sent, message: sent ? "Мы отправили код на почту." : "Аккаунт создан, но письмо не отправилось. Нажми «Отправить код ещё раз»." }, 201);
-        }
-        const token = await createSession(env, id, req);
-        return send({ token, recoveryCode: recovery, user: await publicUser(env, { id, email, email_verified: 0 }) }, 201);
       }
 
       if (path === "/api/verify-email" && m === "POST") {
