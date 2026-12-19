@@ -49,6 +49,7 @@ PULSO 1.1 — GitHub Pages + Cloudflare Worker + D1 (без Supabase)
   SENIOR_MOD — старший модератор.
   MOD — модератор.
   JUNIOR_MOD — младший модератор.
+  ADMIN — администратор, назначенный владельцем.
   USER — пользователь.
   Только OWNER назначает и снимает модераторов.
   Проверенное соответствие на 19.12.2026: malyuskinyt@gmail.com — Daniel (OWNER); mrdanielytb@gmail.com — MalyuskinYT (USER). Перенос роли не требуется.
