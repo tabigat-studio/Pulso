@@ -46,6 +46,7 @@ PULSO 1.1 — GitHub Pages + Cloudflare Worker + D1 (без Supabase)
 
 ШАГ 4. РОЛИ
   OWNER — единственный владелец, Daniel.
+  ADMIN — администратор, назначается владельцем.
   SENIOR_MOD — старший модератор.
   MOD — модератор.
   JUNIOR_MOD — младший модератор.
