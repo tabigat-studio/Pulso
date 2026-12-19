@@ -24,7 +24,7 @@ Security requirements:
 - Preserve the single-OWNER invariant.
 - Confirmed account mapping (2026-12-19): malyuskinyt@gmail.com is Daniel and the
   malyuskinyt account already has OWNER; mrdanielytb@gmail.com is MalyuskinYT and
-  the mrdanielytb account has USER. No OWNER transfer is required.
+  the mrdanielytb account has ADMIN. No OWNER transfer is required.
 - Any future role transfer must be atomic, audited, and verified.
 - Never put passwords, session secrets, setup codes, or API tokens in GitHub.
 
