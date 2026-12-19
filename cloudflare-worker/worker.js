@@ -281,6 +281,7 @@ async function writeDoc(env, user, req, parts, data) {
   let oldData = null; try { oldData = old ? JSON.parse(old.data) : null; } catch {}
   const st = await modState(env);
   await authorizeWrite(env, user, parts, data, oldData, st);
+  if (data && ["feed","comments","stories"].includes(parts[0]) && textGate(data)) throw new HttpError(400, "Публикация не сохранена: текст нарушает правила семейной сети.");
 
   const stmts = [];
   if (data === null) {
@@ -314,6 +315,33 @@ async function writeDoc(env, user, req, parts, data) {
   }
 }
 
+
+// Conservative server-side text gate for public family content. It blocks explicit abuse/threats,
+// not ordinary disagreement. Owner/moderators still review reports and context.
+const FAMILY_BLOCK_PATTERNS = [
+  /\\b(?:kill yourself|go die|i will kill you|i'll kill you)\\b/i,
+  /(?:убью тебя|убейся|сдохни|я тебя убью|желаю смерти)/i,
+  /(?:порно|порнография|секс-услуги|эротик[аи])/i,
+  /\\b(?:porn|xxx|nudes?)\\b/i,
+  /(?:расистск|нацистск|террористическ)[\\p{L}]*/iu
+];
+function textGate(value) {
+  const found = [];
+  const walk = (v, depth=0) => {
+    if (depth > 8 || v == null) return;
+    if (typeof v === "string") found.push(v);
+    else if (Array.isArray(v)) v.forEach(x => walk(x, depth+1));
+    else if (typeof v === "object") {
+      for (const [k,x] of Object.entries(v)) {
+        if (/^(body|text|caption|content|message)$/i.test(k)) walk(x, depth+1);
+        else if (Array.isArray(x) || (x && typeof x === "object")) walk(x, depth+1);
+      }
+    }
+  };
+  walk(value);
+  return found.some(s => FAMILY_BLOCK_PATTERNS.some(re => re.test(s)));
+}
+
 // ---------- обработчик ----------
 export default {
   async fetch(req, env, ctx) {
@@ -331,6 +359,33 @@ export default {
       if (path === "/api/health" && m === "GET") return send({ ok: true, service: "PULSO API", version: "1.1", mail: mailEnabled(env), time: nowIso() });
 
       await rateLimit(env, "ip:" + ip, 300, 60);
+
+      // Семейное приглашение: одноразовый код создаёт только OWNER.
+      if (path === "/api/invitations/accept" && m === "POST") {
+        await rateLimit(env, "invite-accept:" + ip, 8, 3600);
+        const b = await readJson(req);
+        const code = typeof b.code === "string" ? b.code.trim() : "";
+        if (code.length < 20 || code.length > 100 || !validEmail(b.email) || !validPassword(b.password)) throw bad("Нужны действующий код, почта и пароль не короче 10 символов.");
+        const email = normEmail(b.email);
+        const tokenHash = await hmac(env.SESSION_SECRET, "family-invite:" + code);
+        const invite = await env.DB.prepare("SELECT token_hash,email FROM family_invitations WHERE token_hash=? AND used_at IS NULL AND expires_at>?").bind(tokenHash, nowIso()).first();
+        if (!invite || (invite.email && normEmail(invite.email) !== email)) throw new HttpError(403, "Приглашение недействительно, уже использовано или предназначено для другой почты.");
+        const existing = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+        if (existing) throw new HttpError(409, "Аккаунт с этой почтой уже существует. Войди в него.");
+        const p = await hashPassword(b.password), uid = uuid();
+        const claimed = await env.DB.prepare("UPDATE family_invitations SET used_at=?,used_by=? WHERE token_hash=? AND used_at IS NULL AND expires_at>? RETURNING token_hash").bind(nowIso(), uid, tokenHash, nowIso()).first();
+        if (!claimed) throw new HttpError(409, "Это приглашение уже использовано.");
+        try {
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,password_iter,email_verified,status) VALUES(?,?,?,?,?,0,'active')").bind(uid,email,p.hash,p.salt,p.iter),
+            env.DB.prepare("INSERT INTO user_roles(user_id,role,updated_at) VALUES(?,'user',?)").bind(uid,nowIso())
+          ]);
+        } catch (e) {
+          await env.DB.prepare("UPDATE family_invitations SET used_at=NULL,used_by=NULL WHERE token_hash=? AND used_by=?").bind(tokenHash,uid).run();
+          throw e;
+        }
+        return send({ok:true,message:"Семейный аккаунт создан. Теперь войди с почтой и паролем."},201);
+      }
 
       // ===== регистрация и вход =====
       if (path === "/api/register" && m === "POST") {
@@ -418,6 +473,33 @@ export default {
       if (!user) throw new HttpError(401, "Требуется вход.");
       if (m !== "GET") await rateLimit(env, "w:" + user.id, 240, 60);
       const st0 = () => modState(env);
+
+      if (path === "/api/invitations" && m === "POST") {
+        if ((await st0()).rank(user.id) !== 5) throw new HttpError(403, "Приглашения может создавать только OWNER.");
+        await rateLimit(env, "invite-create:" + user.id, 20, 3600);
+        const b = await readJson(req);
+        const email = b.email == null || b.email === "" ? null : (validEmail(b.email) ? normEmail(b.email) : null);
+        if (b.email && !email) throw bad("Некорректная почта.");
+        const code = randomToken(32), tokenHash = await hmac(env.SESSION_SECRET, "family-invite:" + code);
+        const days = Math.min(14, Math.max(1, Number(b.days) || 7));
+        const expires = new Date(Date.now()+days*86400000).toISOString();
+        await env.DB.prepare("INSERT INTO family_invitations(token_hash,email,created_by,expires_at) VALUES(?,?,?,?)").bind(tokenHash,email,user.id,expires).run();
+        await env.DB.prepare("INSERT INTO moderation_actions(id,actor_id,action_type,target_id,note) VALUES(?,?,?,?,?)").bind(uuid(),user.id,"family_invite_created",email||"any-family-email",expires).run();
+        return send({code,email,expiresAt:expires,uses:1},201);
+      }
+      if (path === "/api/invitations" && m === "GET") {
+        if ((await st0()).rank(user.id) !== 5) throw new HttpError(403, "Только OWNER может просматривать приглашения.");
+        const rows=(await env.DB.prepare("SELECT email,created_at,expires_at,used_at,used_by FROM family_invitations ORDER BY created_at DESC LIMIT 100").all()).results||[];
+        return send(rows);
+      }
+      if (path === "/api/invitations/revoke" && m === "POST") {
+        if ((await st0()).rank(user.id) !== 5) throw new HttpError(403, "Только OWNER может отзывать приглашения.");
+        const b=await readJson(req);
+        if(typeof b.code!=="string"||!b.code) throw bad("Не указан код.");
+        const tokenHash=await hmac(env.SESSION_SECRET,"family-invite:"+b.code.trim());
+        await env.DB.prepare("DELETE FROM family_invitations WHERE token_hash=? AND used_at IS NULL").bind(tokenHash).run();
+        return send({ok:true});
+      }
 
       if (path === "/api/logout" && m === "POST") {
         await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(user.sid).run();
@@ -535,6 +617,7 @@ export default {
         const b = await readJson(req);
         const peer = typeof b.recipientId === "string" ? b.recipientId : "", body = typeof b.body === "string" ? b.body.trim() : "";
         if (!peer || peer === user.id || !body || body.length > 2000) throw bad("Проверь получателя и текст сообщения.");
+        if (textGate({body})) throw new HttpError(400, "Сообщение не отправлено: текст нарушает правила семейной сети.");
         if ((await st0()).banned.has(user.id)) throw new HttpError(403, "Аккаунт ограничен модераторами.");
         const target = await env.DB.prepare("SELECT id FROM users WHERE id=? AND status='active'").bind(peer).first();
         if (!target) throw new HttpError(404, "Пользователь не найден.");
