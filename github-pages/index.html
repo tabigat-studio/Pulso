@@ -182,13 +182,13 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
 
   // ---------- вход и регистрация ----------
   function showLogin(note) {
-    const w = card(`<div class="k">PULSO</div><h1>Добро пожаловать</h1><p>${note ? esc(note) : "Войди или создай аккаунт, чтобы попасть в ленту."}</p>
+    const w = card(`<div class="k">PULSO</div><h1>Добро пожаловать</h1><p>${note ? esc(note) : "Закрытая семейная сеть. Вход доступен только приглашённым участникам."}</p>
       <form class="f" novalidate>
         <input name="e" type="email" placeholder="Почта" autocomplete="email" required>
         <input name="pw" type="password" placeholder="Пароль (от 10 символов)" autocomplete="current-password" minlength="10" required>
-        <label class="ck"><input type="checkbox" name="age"><span>Мне уже есть 13 лет (нужно для создания аккаунта)</span></label>
+        <div class="family-note">🔒 PULSO — закрытая семейная сеть. Новая регистрация отключена.</div>
         <button class="p" type="submit">Войти</button>
-        <button class="s" type="button" data-a="signup">Создать аккаунт</button>
+        
         <button class="l" type="button" data-a="forgot">Забыл пароль?</button>
       </form><div class="m" aria-live="polite"></div>
       <p class="lg">Продолжая, ты принимаешь <a href="legal.html#rules" target="_blank" rel="noopener">Правила</a> и <a href="legal.html#privacy" target="_blank" rel="noopener">Политику конфиденциальности</a>.</p>`);
