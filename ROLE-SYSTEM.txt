@@ -22,15 +22,17 @@ Security requirements:
 - Role changes must be authorized and enforced server-side by the Worker.
 - Never trust client-side role labels or profile display names.
 - Preserve the single-OWNER invariant.
-- Do not transfer or remove the current OWNER until Daniel explicitly identifies
-  the account he controls. A transfer must be atomic, audited, and verified.
+- Confirmed account mapping (2026-12-19): malyuskinyt@gmail.com is Daniel and the
+  malyuskinyt account already has OWNER; mrdanielytb@gmail.com is MalyuskinYT and
+  the mrdanielytb account has USER. No OWNER transfer is required.
+- Any future role transfer must be atomic, audited, and verified.
 - Never put passwords, session secrets, setup codes, or API tokens in GitHub.
 
 Operational note (verified 2026-12-19):
 - The D1 database currently contains an account with OWNER and another account with USER.
-- The existing OWNER is not yet confirmed as Daniel's account.
-- The intended public owner name is Daniel, but the account-to-person mapping remains pending.
-- Do not infer identity from username or email prefix.
+- Daniel confirmed the account mapping: malyuskinyt@gmail.com is Daniel (OWNER).
+- mrdanielytb@gmail.com belongs to MalyuskinYT (USER).
+- The current OWNER assignment is correct; no role transfer is needed.
 
 Usernames:
 - Public profile names should be unique case-insensitively, enforced by the database.
