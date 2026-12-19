@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#11150F"><title>PULSO · Семейный доступ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#26331b 0,transparent 55%),#11150f;color:#f7ffef;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px}.card{width:min(100%,440px);padding:26px;background:#171c14;border:1px solid #39452d;border-radius:22px;box-shadow:0 24px 80px #0006}.brand{font-weight:900;letter-spacing:.18em;color:#b7f76b;font-size:20px}.sub{color:#a7b29b;font-size:13px;line-height:1.55;margin:9px 0 24px}h1{font-size:23px;margin:20px 0 8px}label{display:block;color:#b6c0aa;font-size:12px;margin:15px 0 7px}input{width:100%;padding:13px;border:1px solid #3a4631;border-radius:10px;background:#10140e;color:#f7ffef;font:inherit}button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:#b7f76b;color:#17200f;font-weight:800;font-size:14px}button.secondary{background:#293421;color:#d9e8ca}button:disabled{opacity:.55}#status{min-height:22px;margin-top:15px;color:#c7d7b8;font-size:13px;line-height:1.5}.code{word-break:break-all;background:#0d110b;border:1px dashed #91c45b;border-radius:10px;padding:14px;margin-top:12px;font-family:monospace;font-size:14px;color:#d9ffb6}.muted{color:#899681;font-size:11px;line-height:1.5}.hidden{display:none}.switch{display:flex;gap:8px;margin-top:18px}.switch button{margin:0;flex:1}.switch button.active{background:#b7f76b;color:#17200f}
+</style></head><body><main class="card"><div class="brand">✳ PULSO</div><div class="sub">Закрытая семейная сеть · доступ только по одноразовому приглашению</div>
+<div class="switch"><button id="ownerTab" class="active" type="button">Для владельца</button><button id="joinTab" class="secondary" type="button">У меня есть код</button></div>
+<section id="owner">
+<h1>Создать приглашение</h1><p class="muted">Войти может только OWNER. Код одноразовый, действует 7 дней, его можно привязать к конкретной почте.</p>
+<label>Почта владельца</label><input id="ownerEmail" type="email" autocomplete="username" value="malyuskinyt@gmail.com">
+<label>Пароль PULSO</label><input id="ownerPassword" type="password" autocomplete="current-password">
+<label>Почта родственника (необязательно)</label><input id="inviteEmail" type="email" placeholder="family@example.com">
+<button id="create">Войти и создать приглашение</button><div id="inviteResult"></div>
+</section>
+<section id="join" class="hidden">
+<h1>Вступить в семью</h1><p class="muted">Введи одноразовый код, который передал владелец сети.</p>
+<label>Код приглашения</label><input id="code" autocomplete="one-time-code" placeholder="Вставь код приглашения">
+<label>Твоя почта</label><input id="email" type="email" autocomplete="email">
+<label>Пароль (не менее 10 символов)</label><input id="password" type="password" autocomplete="new-password">
+<button id="accept">Создать семейный аккаунт</button>
+</section><div id="status" role="status"></div><p class="muted">Не пересылай код посторонним. Если код попал не к тому человеку, попроси OWNER отозвать приглашение.</p></main>
+<script>
+const API="https://pulso.mrmalyuskinyt.workers.dev";
+const $=id=>document.getElementById(id);
+function status(s,bad=false){$("status").textContent=s;$("status").style.color=bad?"#ff91a4":"#c7d7b8"}
+$("ownerTab").onclick=()=>{$("owner").classList.remove("hidden");$("join").classList.add("hidden");$("ownerTab").classList.add("active");$("joinTab").classList.remove("active");status("")};
+$("joinTab").onclick=()=>{$("join").classList.remove("hidden");$("owner").classList.add("hidden");$("joinTab").classList.add("active");$("ownerTab").classList.remove("active");status("")};
+const qp=new URLSearchParams(location.search);if(qp.has("code")){$("code").value=qp.get("code");$("joinTab").click()}
+$("create").onclick=async()=>{const btn=$("create");btn.disabled=true;status("Проверяю вход…");try{
+ const login=await fetch(API+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("ownerEmail").value,password:$("ownerPassword").value})});
+ const lr=await login.json();if(!login.ok)throw Error(lr.error||"Не удалось войти.");if(!lr.user||!lr.user.isOwner)throw Error("Этот аккаунт не имеет роли OWNER.");
+ status("Создаю одноразовый код…");const r=await fetch(API+"/api/invitations",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+lr.token},body:JSON.stringify({email:$("inviteEmail").value.trim()||null,days:7})});const data=await r.json();if(!r.ok)throw Error(data.error||"Не удалось создать приглашение.");
+ $("inviteResult").innerHTML='<div class="code" id="newCode"></div><p class="muted">Код действует до '+new Date(data.expiresAt).toLocaleString("ru-RU")+'. Использовать можно один раз.</p><button class="secondary" id="copyCode" type="button">Скопировать код</button>'; $("newCode").textContent=data.code;$("copyCode").onclick=async()=>{await navigator.clipboard.writeText(data.code);status("Код скопирован. Передай его родственнику лично.")};status("Приглашение создано. Скопируй код и передай его родственнику.");
+ }catch(e){status(e.message||"Ошибка",true)}finally{btn.disabled=false}};
+$("accept").onclick=async()=>{const btn=$("accept");btn.disabled=true;status("Создаю аккаунт…");try{const r=await fetch(API+"/api/invitations/accept",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("code").value.trim(),email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Не удалось принять приглашение.");status("Готово! Семейный аккаунт создан. Теперь открой PULSO и войди с этой почтой и паролем.");}catch(e){status(e.message||"Ошибка",true)}finally{btn.disabled=false}};
+</script></body></html>
