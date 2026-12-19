@@ -334,6 +334,8 @@ export default {
 
       // ===== регистрация и вход =====
       if (path === "/api/register" && m === "POST") {
+        // PULSO is a private family network. Public self-registration is disabled server-side.
+        return send({ error: "Регистрация закрыта. Доступ выдаётся только по семейному приглашению." }, 403);
         await rateLimit(env, "reg:" + ip, 10, 3600);
         const b = await readJson(req);
         if (!validEmail(b.email)) throw bad("Введи настоящую почту.");
