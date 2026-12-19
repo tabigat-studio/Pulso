@@ -12,7 +12,8 @@ Current implementation:
 - This project does not use Supabase for its current authentication or role storage.
 
 Roles:
-- OWNER — full control; only OWNER can appoint/remove moderators.
+- OWNER — full control; only OWNER can appoint/remove administrators and moderators.
+- ADMIN — administrator; appointed/removed by OWNER.
 - SENIOR_MOD — senior moderator.
 - MOD — moderator.
 - JUNIOR_MOD — junior moderator.
