@@ -7,13 +7,13 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "pulso-db"
-database_id = "ВПИШИ-DATABASE-ID"
+database_id = "4e408c90-2ef5-44ca-8ab9-790b42eb52f6"
 migrations_dir = "migrations"
 
 [[d1_databases]]
 binding = "PULSO_DB"
 database_name = "pulso-db"
-database_id = "ВПИШИ-DATABASE-ID"
+database_id = "4e408c90-2ef5-44ca-8ab9-790b42eb52f6"
 migrations_dir = "migrations"
 
 [vars]
