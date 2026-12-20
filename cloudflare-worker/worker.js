@@ -57,6 +57,16 @@ const bad = (m, extra) => new HttpError(400, m, extra);
 const validEmail = s => typeof s === "string" && s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const validPassword = s => typeof s === "string" && s.length >= 10 && s.length <= 200;
 const normEmail = s => s.trim().toLowerCase();
+// Закрытая семейная сеть: вход и создание аккаунта разрешены только утверждённым адресам.
+const ALLOWED_FAMILY_EMAILS = new Set([
+  "malyuskinyt@gmail.com",
+  "mrdanielytb@gmail.com",
+  "tatal.jw@gmail.com",
+  "tatarinovaana0812@gmail.com",
+  "autogors2@gmail.com",
+  "enwatyt@gmail.com"
+]);
+const isAllowedFamilyEmail = email => ALLOWED_FAMILY_EMAILS.has(normEmail(email || ""));
 const ownerEmail = env => normEmail(env.OWNER_EMAIL || "malyuskinyt@gmail.com");
 const mailEnabled = env => !!(env.RESEND_API_KEY && env.MAIL_FROM);
 const clientIp = req => req.headers.get("CF-Connecting-IP") || "0.0.0.0";
@@ -148,10 +158,11 @@ async function createSession(env, userId, req) {
 async function authUser(env, req) {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token.startsWith("ps_") || token.length > 100) return null;
-  return await env.DB.prepare(
+  const user = await env.DB.prepare(
     `SELECT u.id,u.email,u.email_verified,u.status,s.id AS sid FROM sessions s JOIN users u ON u.id=s.user_id
      WHERE s.id=? AND s.expires_at>? AND u.status='active'`
   ).bind(await hmac(env.SESSION_SECRET, token), nowIso()).first();
+  return user && isAllowedFamilyEmail(user.email) ? user : null;
 }
 
 // ---------- роли и модерация (серверная копия логики приложения) ----------
@@ -367,6 +378,7 @@ export default {
         const code = typeof b.code === "string" ? b.code.trim() : "";
         if (code.length < 20 || code.length > 100 || !validEmail(b.email) || !validPassword(b.password)) throw bad("Нужны действующий код, почта и пароль не короче 10 символов.");
         const email = normEmail(b.email);
+        if (!isAllowedFamilyEmail(email)) throw new HttpError(403, "Этот адрес электронной почты не включён в список разрешённых участников семьи.");
         const tokenHash = await hmac(env.SESSION_SECRET, "family-invite:" + code);
         const invite = await env.DB.prepare("SELECT token_hash,email FROM family_invitations WHERE token_hash=? AND used_at IS NULL AND expires_at>?").bind(tokenHash, nowIso()).first();
         if (!invite || (invite.email && normEmail(invite.email) !== email)) throw new HttpError(403, "Приглашение недействительно, уже использовано или предназначено для другой почты.");
@@ -397,6 +409,7 @@ export default {
         await rateLimit(env, "ver:" + ip, 20, 900);
         const b = await readJson(req);
         if (!validEmail(b.email)) throw bad("Проверь почту.");
+        if (!isAllowedFamilyEmail(b.email)) throw new HttpError(403, "Этот адрес электронной почты не включён в список разрешённых участников семьи.");
         const u = await env.DB.prepare("SELECT id,email,email_verified,status FROM users WHERE email=?").bind(normEmail(b.email)).first();
         if (!u || u.status !== "active" || !(await checkCode(env, u.id, "verify", b.code))) throw new HttpError(400, "Код неверный или устарел.");
         await env.DB.prepare("UPDATE users SET email_verified=1,updated_at=? WHERE id=?").bind(nowIso(), u.id).run();
@@ -420,6 +433,7 @@ export default {
         const b = await readJson(req);
         if (!validEmail(b.email) || typeof b.password !== "string") throw bad("Проверь почту и пароль.");
         const email = normEmail(b.email);
+        if (!isAllowedFamilyEmail(email)) throw new HttpError(403, "Доступ в PULSO разрешён только по утверждённым семейным адресам электронной почты.");
         await rateLimit(env, "loginmail:" + email, 8, 600);
         const u = await env.DB.prepare("SELECT id,email,password_hash,password_salt,password_iter,email_verified,status FROM users WHERE email=?").bind(email).first();
         const salt = u ? fromB64u(u.password_salt) : DUMMY_SALT;
