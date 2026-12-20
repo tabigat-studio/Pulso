@@ -385,15 +385,18 @@ export default {
         const existing = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
         if (existing) throw new HttpError(409, "Аккаунт с этой почтой уже существует. Войди в него.");
         const p = await hashPassword(b.password), uid = uuid();
-        const claimed = await env.DB.prepare("UPDATE family_invitations SET used_at=?,used_by=? WHERE token_hash=? AND used_at IS NULL AND expires_at>? RETURNING token_hash").bind(nowIso(), uid, tokenHash, nowIso()).first();
+        // Reserve the one-time invitation first. used_by references users(id), so it
+        // must remain NULL until the new user row exists (otherwise D1 FK fails).
+        const claimed = await env.DB.prepare("UPDATE family_invitations SET used_at=?,used_by=NULL WHERE token_hash=? AND used_at IS NULL AND expires_at>? RETURNING token_hash").bind(nowIso(), tokenHash, nowIso()).first();
         if (!claimed) throw new HttpError(409, "Это приглашение уже использовано.");
         try {
           await env.DB.batch([
             env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,password_iter,email_verified,status) VALUES(?,?,?,?,?,0,'active')").bind(uid,email,p.hash,p.salt,p.iter),
             env.DB.prepare("INSERT INTO user_roles(user_id,role,updated_at) VALUES(?,'user',?)").bind(uid,nowIso())
           ]);
+          await env.DB.prepare("UPDATE family_invitations SET used_by=? WHERE token_hash=? AND used_at IS NOT NULL AND used_by IS NULL").bind(uid,tokenHash).run();
         } catch (e) {
-          await env.DB.prepare("UPDATE family_invitations SET used_at=NULL,used_by=NULL WHERE token_hash=? AND used_by=?").bind(tokenHash,uid).run();
+          await env.DB.prepare("UPDATE family_invitations SET used_at=NULL,used_by=NULL WHERE token_hash=? AND used_at IS NOT NULL AND used_by IS NULL").bind(tokenHash).run();
           throw e;
         }
         return send({ok:true,message:"Семейный аккаунт создан. Теперь войди с почтой и паролем."},201);
