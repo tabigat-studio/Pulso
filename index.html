@@ -1,4 +1,18 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PULSO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PULSO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
+#pulso-call-layer{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:18px;color:#fff}
+#pulso-call-card{width:min(100%,560px);height:min(88dvh,760px);background:#10140f;border:1px solid #394735;border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:12px}
+#pulso-call-card h2{margin:4px 0;font-size:22px}
+#pulso-call-status{color:#b8c5b2}
+#pulso-call-stage{flex:1;min-height:180px;border-radius:18px;overflow:hidden;background:#080b08}
+#pulso-call-stage rtk-meeting{display:block;width:100%;height:100%;min-height:320px}
+.pulso-call-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.pulso-call-actions button{border:0;border-radius:999px;padding:14px 20px;font-weight:700;background:#b6f56a;color:#10140f}
+.pulso-call-actions button.hang{background:#ff5265;color:white}
+.pulso-call-head-actions{display:flex;gap:6px;margin-left:auto}
+.pulso-call-head-actions button{border:0;border-radius:12px;padding:8px 10px;background:#b6f56a;color:#10140f;font-weight:700}
+#pulso-incoming{position:fixed;z-index:2147483001;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));background:#182016;border:1px solid #b6f56a;border-radius:20px;padding:18px;color:#fff;box-shadow:0 12px 40px #0009}
+#pulso-incoming .pulso-call-actions{margin-top:12px}
+</style></head><body>
 <title>PULSO</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <style>:root{color-scheme:dark}
@@ -417,7 +431,61 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
     const partner = m => (m.sender_id === me ? m.recipient_id : m.sender_id);
     const unreadCount = () => msgs.filter(m => m.recipient_id === me && !m.read_at).length;
     const setBadge = n => { badge.hidden = !n; badge.textContent = n > 99 ? "99+" : n; };
+
     const nameOf = id => (profiles[id] && profiles[id].nick) || (found.find(f => f.id === id) || {}).nick || "Участник";
+    let activeCall=null, callPoll=null, incomingSeen=new Set(), rtkLoading=null;
+    function callSound(kind){
+      try{const ctx=new (window.AudioContext||window.webkitAudioContext)(), seq=kind==="end"?[660,440]:kind==="mute"?[880,660]:[660,880,660];seq.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type="sine";g.gain.setValueAtTime(.0001,ctx.currentTime+i*.16);g.gain.exponentialRampToValueAtTime(.09,ctx.currentTime+i*.16+.02);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+i*.16+.13);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+i*.16);o.stop(ctx.currentTime+i*.16+.14)});setTimeout(()=>ctx.close(),1200)}catch{}
+    }
+    async function loadRealtimeKit(){
+      if(window.RealtimeKitClient&&window.customElements.get("rtk-meeting"))return;
+      if(rtkLoading)return rtkLoading;
+      rtkLoading=(async()=>{
+        if(!window.RealtimeKitClient) await new Promise((ok,no)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@latest/dist/browser.js";x.onload=ok;x.onerror=no;document.head.append(x)});
+        if(!window.customElements.get("rtk-meeting")){const m=await import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@latest/loader/index.es2017.js");m.defineCustomElements()}
+      })();
+      return rtkLoading;
+    }
+    function callLayer(){
+      let layer=document.getElementById("pulso-call-layer");if(layer)return layer;
+      layer=document.createElement("div");layer.id="pulso-call-layer";
+      layer.innerHTML='<div id="pulso-call-card"><h2 id="pulso-call-title">Звонок PULSO</h2><div id="pulso-call-status">Подключение…</div><div id="pulso-call-stage"></div><div class="pulso-call-actions"><button id="pulso-call-mic">Микрофон</button><button id="pulso-call-camera">Камера</button><button id="pulso-call-end" class="hang">Завершить</button></div></div>';
+      document.body.append(layer);
+      layer.querySelector("#pulso-call-end").onclick=()=>finishCall();
+      layer.querySelector("#pulso-call-mic").onclick=()=>{if(!activeCall?.meeting)return;const self=activeCall.meeting.self;const muted=!!self.audioEnabled;self.setAudioEnabled(!muted);callSound("mute")};
+      layer.querySelector("#pulso-call-camera").onclick=()=>{if(!activeCall?.meeting)return;const self=activeCall.meeting.self;const enabled=!!self.videoEnabled;self.setVideoEnabled(!enabled).catch(()=>alert("Не удалось включить камеру. Проверь разрешение браузера."))};
+      return layer;
+    }
+    async function joinCall(data, title){
+      const layer=callLayer();layer.style.display="flex";layer.querySelector("#pulso-call-title").textContent=title||"Звонок PULSO";layer.querySelector("#pulso-call-status").textContent="Подключаем связь…";
+      try{
+        await loadRealtimeKit();
+        const meeting=await window.RealtimeKitClient.init({authToken:data.token,defaults:{audio:true,video:false}});
+        activeCall={...data,meeting};
+        const ui=document.createElement("rtk-meeting");ui.setAttribute("show-setup-screen","false");ui.meeting=meeting;layer.querySelector("#pulso-call-stage").replaceChildren(ui);
+        await meeting.join();
+        layer.querySelector("#pulso-call-status").textContent=data.type==="video"?"Видеозвонок":"Аудиозвонок";
+      }catch(e){console.error("PULSO call error",e);layer.querySelector("#pulso-call-status").textContent="Не удалось подключиться: "+(e.message||"ошибка");}
+    }
+    async function startCall(type){
+      if(!openWith||blocked.has(openWith))return;
+      try{const d=await api("/api/calls/start",{method:"POST",body:{recipientId:openWith,type}});callSound("ring");await joinCall(d,"Звоним: "+nameOf(openWith));}
+      catch(e){alert(e.message)}
+    }
+    async function finishCall(){
+      if(!activeCall)return;const d=activeCall;activeCall=null;
+      try{await d.meeting?.leave()}catch{}
+      try{await api("/api/calls/end",{method:"POST",body:{callId:d.callId}})}catch{}
+      const layer=document.getElementById("pulso-call-layer");if(layer)layer.style.display="none";callSound("end");
+    }
+    async function pollIncomingCalls(){
+      if(document.visibilityState!=="visible")return;
+      try{const rows=await api("/api/calls/incoming");for(const call of rows){if(incomingSeen.has(call.id)||activeCall)continue;incomingSeen.add(call.id);const box=document.createElement("div");box.id="pulso-incoming";box.innerHTML='<strong>Входящий '+(call.call_type==="video"?"видеозвонок":"аудиозвонок")+' от '+esc(call.nick||"Участник")+'</strong><div class="pulso-call-actions"><button class="accept">Принять</button><button class="decline hang">Отклонить</button></div>';document.body.append(box);callSound("ring");box.querySelector(".accept").onclick=async()=>{try{const d=await api("/api/calls/accept",{method:"POST",body:{callId:call.id}});box.remove();await joinCall(d,"Разговор с "+(call.nick||"участником"))}catch(e){alert(e.message);box.remove()}};box.querySelector(".decline").onclick=async()=>{try{await api("/api/calls/decline",{method:"POST",body:{callId:call.id}})}catch{}box.remove();callSound("end")};}}
+      catch{}
+    }
+    callPoll=setInterval(pollIncomingCalls,3000);
+    pollIncomingCalls();
+
 
     async function loadAll() {
       const [inbox, col] = await Promise.all([api("/api/messages/inbox"), api("/api/collections?name=profiles")]);
@@ -497,6 +565,10 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
       const prevList = panel.querySelector(".ch"), stick = !prevList || prevList.scrollHeight - prevList.scrollTop - prevList.clientHeight < 80;
       panel.dataset.uid = uid;
       const isBlocked = blocked.has(uid);
+      const callActions=el("div","pulso-call-head-actions");
+      const audioCall=el("button","","📞");audioCall.title="Аудиозвонок";audioCall.onclick=()=>startCall("audio");
+      const videoCall=el("button","","🎥");videoCall.title="Видеозвонок";videoCall.onclick=()=>startCall("video");
+      callActions.append(audioCall,videoCall);
       const menu = el("button", "ic", "⋯"); menu.setAttribute("aria-label", "Действия");
       menu.onclick = async () => {
         const choice = prompt(`${nameOf(uid)}\n\n1 — ${isBlocked ? "Разблокировать" : "Заблокировать"}\n2 — Пожаловаться\n\nВведи номер:`);
@@ -507,7 +579,7 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
           reportDialog(uid, theirs && theirs.id);
         }
       };
-      panel.replaceChildren(head(nameOf(uid), () => { openWith = null; render(); }, menu));
+      panel.replaceChildren(head(nameOf(uid), () => { openWith = null; render(); }, (()=>{const x=el("div");x.append(callActions,menu);return x})()));
       const list = el("div", "ch");
       const thread = msgs.filter(m => partner(m) === uid);
       if (!thread.length) list.appendChild(el("p", "em", "Напиши первое сообщение."));
