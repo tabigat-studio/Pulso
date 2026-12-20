@@ -607,6 +607,43 @@ export default {
         return send({ ok: true });
       }
 
+      // ===== PULSO private calls / Cloudflare RealtimeKit =====
+      const rtk = async (method, endpoint, body) => {
+        if (!env.REALTIME_API_TOKEN || !env.REALTIME_APP_ID || !env.CLOUDFLARE_ACCOUNT_ID) throw new HttpError(503,"Звонки не подключены: не настроены секреты RealtimeKit.");
+        const resp=await fetch("https://api.cloudflare.com/client/v4/accounts/"+env.CLOUDFLARE_ACCOUNT_ID+"/realtime/kit/"+env.REALTIME_APP_ID+endpoint,{method,headers:{"Authorization":"Bearer "+env.REALTIME_API_TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+        const data=await resp.json().catch(()=>({}));
+        if(!resp.ok||data.success===false) throw new HttpError(502,"Сервис звонков вернул ошибку.");
+        return data.result||{};
+      };
+      if(path==="/api/calls/start"&&m==="POST"){
+        const b=await readJson(req),peer=String(b.recipientId||""),type=b.type==="video"?"video":"audio";
+        if(!peer||peer===user.id) throw bad("Некорректный собеседник.");
+        if(!(await env.DB.prepare("SELECT id FROM users WHERE id=? AND status='active'").bind(peer).first())) throw new HttpError(404,"Пользователь не найден.");
+        if(await env.DB.prepare("SELECT 1 FROM user_blocks WHERE (blocker_id=?1 AND blocked_id=?2) OR (blocker_id=?2 AND blocked_id=?1) LIMIT 1").bind(user.id,peer).first()) throw new HttpError(403,"Звонок недоступен.");
+        if(await env.DB.prepare("SELECT id FROM calls WHERE status IN ('ringing','accepted') AND (caller_id IN (?,?) OR recipient_id IN (?,?)) LIMIT 1").bind(user.id,peer,user.id,peer).first()) throw new HttpError(409,"Один из участников уже разговаривает.");
+        const meeting=await rtk("POST","/meetings",{title:"PULSO private call"});
+        if(!meeting.id) throw new HttpError(502,"Не удалось создать комнату звонка.");
+        const callId=uuid(), profile=await env.DB.prepare("SELECT json_extract(data,'$.nick') nick FROM pulso_docs WHERE path=?").bind("profiles/"+user.id).first();
+        const p=await rtk("POST","/meetings/"+meeting.id+"/participants",{name:profile?.nick||"Участник",preset_name:"group_call_host",custom_participant_id:user.id});
+        const token=p.token||p.authToken;if(!token) throw new HttpError(502,"Не получен токен участника.");
+        await env.DB.prepare("INSERT INTO calls(id,caller_id,recipient_id,meeting_id,call_type,status) VALUES(?,?,?,?,?,'ringing')").bind(callId,user.id,peer,meeting.id,type).run();
+        return send({callId,meetingId:meeting.id,token,type,peerId:peer},201);
+      }
+      if(path==="/api/calls/incoming"&&m==="GET"){
+        return send((await env.DB.prepare("SELECT c.id,c.caller_id,c.call_type,c.created_at,COALESCE(json_extract(d.data,'$.nick'),'Участник') nick FROM calls c LEFT JOIN pulso_docs d ON d.path='profiles/'||c.caller_id WHERE c.recipient_id=? AND c.status='ringing' AND c.created_at>datetime('now','-2 minutes') ORDER BY c.created_at DESC LIMIT 5").bind(user.id).all()).results||[]);
+      }
+      if(path==="/api/calls/accept"&&m==="POST"){
+        const b=await readJson(req),call=await env.DB.prepare("SELECT * FROM calls WHERE id=? AND recipient_id=? AND status='ringing'").bind(String(b.callId||""),user.id).first();
+        if(!call) throw new HttpError(404,"Вызов уже завершён.");
+        const profile=await env.DB.prepare("SELECT json_extract(data,'$.nick') nick FROM pulso_docs WHERE path=?").bind("profiles/"+user.id).first();
+        const p=await rtk("POST","/meetings/"+call.meeting_id+"/participants",{name:profile?.nick||"Участник",preset_name:"group_call_participant",custom_participant_id:user.id});
+        const token=p.token||p.authToken;if(!token) throw new HttpError(502,"Не получен токен участника.");
+        await env.DB.prepare("UPDATE calls SET status='accepted',updated_at=? WHERE id=? AND status='ringing'").bind(nowIso(),call.id).run();
+        return send({callId:call.id,meetingId:call.meeting_id,token,type:call.call_type,peerId:call.caller_id});
+      }
+      if(path==="/api/calls/decline"&&m==="POST"){const b=await readJson(req);await env.DB.prepare("UPDATE calls SET status='declined',updated_at=?,ended_at=? WHERE id=? AND recipient_id=? AND status='ringing'").bind(nowIso(),nowIso(),String(b.callId||""),user.id).run();return send({ok:true});}
+      if(path==="/api/calls/end"&&m==="POST"){const b=await readJson(req);await env.DB.prepare("UPDATE calls SET status='ended',updated_at=?,ended_at=? WHERE id=? AND (caller_id=? OR recipient_id=?) AND status IN ('ringing','accepted')").bind(nowIso(),nowIso(),String(b.callId||""),user.id,user.id).run();return send({ok:true});}
+
       // ===== поиск людей =====
       if (path === "/api/users" && m === "GET") {
         const term = (q.get("q") || "").trim().slice(0, 40);
