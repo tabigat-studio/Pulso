@@ -487,11 +487,32 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
 
 
     let lastNotifiedMessageIds=new Set(), messagePollTimer=null;
+    function vapidBytes(value){
+      const pad="=".repeat((4-value.length%4)%4), raw=atob((value+pad).replace(/-/g,"+").replace(/_/g,"/"));
+      return Uint8Array.from(raw,c=>c.charCodeAt(0));
+    }
     async function requestPulsoNotifications(){
-      if(!("Notification" in window)){alert("Этот браузер не поддерживает уведомления.");return}
+      if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+        alert("Этот браузер не поддерживает push-уведомления PULSO.");return;
+      }
+      if(!getToken()){alert("Сначала войди в PULSO.");return;}
       const p=await Notification.requestPermission();
-      if(p==="granted"){alert("Уведомления PULSO включены на этом устройстве.");}
-      else alert("Разрешение на уведомления не выдано. Проверь настройки браузера.");
+      if(p!=="granted"){alert("Разрешение не выдано. Разреши уведомления для PULSO в настройках браузера.");return;}
+      try{
+        const reg=await navigator.serviceWorker.ready;
+        let sub=await reg.pushManager.getSubscription();
+        if(!sub){
+          const key=await fetch(API+"/api/push/public-key",{cache:"no-store"}).then(r=>r.json());
+          if(!key.publicKey)throw new Error("Сервер не вернул публичный ключ уведомлений.");
+          sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidBytes(key.publicKey)});
+        }
+        await api("/api/push/subscribe",{method:"POST",body:{subscription:sub.toJSON()}});
+        await api("/api/push/test",{method:"POST",body:{}});
+        alert("Push-уведомления PULSO подключены. Сейчас должно прийти тестовое уведомление.");
+      }catch(e){
+        console.error("PULSO push setup",e);
+        alert("Не удалось подключить push-уведомления: "+(e.message||"ошибка"));
+      }
     }
     async function notifyPulso(title,body,tag,url="./"){
       if(!("Notification" in window)||Notification.permission!=="granted")return;
