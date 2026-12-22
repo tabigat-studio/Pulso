@@ -32,7 +32,7 @@ const fromB64u = s => {
   return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 };
 const randomToken = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
-const VAPID_PUBLIC_KEY = "BCpVghy1G_HhZbpenyQxLpDQVHxde1NpSoBTyPL-t13s86y4YhSM904KWTgDMlooaF9tE76PUigP0EWDi69oHIc";
+const VAPID_PUBLIC_KEY = "BBo2P5CrtQl9g_yKIWva5Kn0eqm8QbmQvAlfB6jL3DATbES5NhIK2FVnhxZNoCi7WtuUDAwLp2B2kFWsNJJQV1Q";
 const bytes = s => enc.encode(s);
 const concatBytes = (...parts) => { const n=parts.reduce((a,p)=>a+p.length,0), out=new Uint8Array(n); let o=0; for(const p of parts){out.set(p,o);o+=p.length;} return out; };
 async function hmacBytes(keyBytes, data) {
@@ -50,7 +50,7 @@ async function vapidToken(endpoint, env) {
   const head=b64u(bytes(JSON.stringify({typ:"JWT",alg:"ES256"})));
   const body=b64u(bytes(JSON.stringify({aud,exp:now+12*60*60,sub:"mailto:malyuskinyt@gmail.com"})));
   const input=head+"."+body;
-  const key=await crypto.subtle.importKey("jwk",{kty:"EC",crv:"P-256",x:"KlWCHLUb8eFlul6fJDEukNBUfF17U2lKgFPI8v63Xew",y:"86y4YhSM904KWTgDMlooaF9tE76PUigP0EWDi69oHIc",d:env.VAPID_PRIVATE_KEY,ext:true,key_ops:["sign"]},{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  const key=await crypto.subtle.importKey("jwk",{kty:"EC",crv:"P-256",x:"GjY_kKu1CX2D_Ioha9rkqfR6qbxBuZC8CV8HqMvcMBM",y:"bES5NhIK2FVnhxZNoCi7WtuUDAwLp2B2kFWsNJJQV1Q",d:env.VAPID_PRIVATE_KEY,ext:true,key_ops:["sign"]},{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
   const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,bytes(input));
   return input+"."+b64u(sig);
 }
