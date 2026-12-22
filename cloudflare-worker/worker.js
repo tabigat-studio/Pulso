@@ -32,6 +32,59 @@ const fromB64u = s => {
   return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 };
 const randomToken = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
+const VAPID_PUBLIC_KEY = "BCpVghy1G_HhZbpenyQxLpDQVHxde1NpSoBTyPL-t13s86y4YhSM904KWTgDMlooaF9tE76PUigP0EWDi69oHIc";
+const bytes = s => enc.encode(s);
+const concatBytes = (...parts) => { const n=parts.reduce((a,p)=>a+p.length,0), out=new Uint8Array(n); let o=0; for(const p of parts){out.set(p,o);o+=p.length;} return out; };
+async function hmacBytes(keyBytes, data) {
+  const k=await crypto.subtle.importKey("raw",keyBytes,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC",k,data));
+}
+async function hkdfExpand(prk, info, length) {
+  let out=new Uint8Array(0), prev=new Uint8Array(0), i=1;
+  while(out.length<length){prev=await hmacBytes(prk,concatBytes(prev,info,new Uint8Array([i++])));out=concatBytes(out,prev);}
+  return out.slice(0,length);
+}
+async function vapidToken(endpoint, env) {
+  if(!env.VAPID_PRIVATE_KEY) throw new Error("VAPID_PRIVATE_KEY is missing");
+  const aud=new URL(endpoint).origin, now=Math.floor(Date.now()/1000);
+  const head=b64u(bytes(JSON.stringify({typ:"JWT",alg:"ES256"})));
+  const body=b64u(bytes(JSON.stringify({aud,exp:now+12*60*60,sub:"mailto:malyuskinyt@gmail.com"})));
+  const input=head+"."+body;
+  const key=await crypto.subtle.importKey("jwk",{kty:"EC",crv:"P-256",x:"KlWCHLUb8eFlul6fJDEukNBUfF17U2lKgFPI8v63Xew",y:"86y4YhSM904KWTgDMlooaF9tE76PUigP0EWDi69oHIc",d:env.VAPID_PRIVATE_KEY,ext:true,key_ops:["sign"]},{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,bytes(input));
+  return input+"."+b64u(sig);
+}
+async function encryptPush(payload, p256dh, auth) {
+  const uaPub=fromB64u(p256dh), authSecret=fromB64u(auth);
+  const receiver=await crypto.subtle.importKey("raw",uaPub,{name:"ECDH",namedCurve:"P-256"},false,[]);
+  const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+  const asPub=new Uint8Array(await crypto.subtle.exportKey("raw",ephemeral.publicKey));
+  const shared=new Uint8Array(await crypto.subtle.deriveBits({name:"ECDH",public:receiver},ephemeral.privateKey,256));
+  const authPrk=await hmacBytes(authSecret,shared);
+  const ikm=await hkdfExpand(authPrk,concatBytes(bytes("WebPush: info\0"),uaPub,asPub),32);
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const prk=await hmacBytes(salt,ikm);
+  const cek=await hkdfExpand(prk,bytes("Content-Encoding: aes128gcm\0"),16);
+  const nonce=await hkdfExpand(prk,bytes("Content-Encoding: nonce\0"),12);
+  const plain=concatBytes(bytes(JSON.stringify(payload)),new Uint8Array([2]));
+  const aes=await crypto.subtle.importKey("raw",cek,{name:"AES-GCM"},false,["encrypt"]);
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce,tagLength:128},aes,plain));
+  const rs=new Uint8Array([0,0,16,0]);
+  return concatBytes(salt,rs,new Uint8Array([asPub.length]),asPub,cipher);
+}
+async function sendPushToUser(env, userId, payload) {
+  if(!env.VAPID_PRIVATE_KEY) return;
+  const rows=(await env.DB.prepare("SELECT id,endpoint,p256dh,auth FROM push_subscriptions WHERE user_id=?").bind(userId).all()).results||[];
+  await Promise.all(rows.map(async row=>{
+    try {
+      const jwt=await vapidToken(row.endpoint,env), body=await encryptPush(payload,row.p256dh,row.auth);
+      const response=await fetch(row.endpoint,{method:"POST",headers:{"Authorization":"vapid t="+jwt+", k="+VAPID_PUBLIC_KEY,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"high"},body});
+      if(response.status===404||response.status===410) await env.DB.prepare("DELETE FROM push_subscriptions WHERE id=?").bind(row.id).run();
+      else if(!response.ok) console.error("PULSO push delivery failed",response.status);
+    } catch(e) { console.error("PULSO push error",e&&e.message||e); }
+  }));
+}
+
 const safeEq = (a, b) => {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -485,11 +538,30 @@ export default {
         return send({ ok: true, recoveryCode: newRecovery, message: "Пароль изменён. Войди с новым паролем." });
       }
 
+      if(path==="/api/push/public-key"&&m==="GET") return send({publicKey:VAPID_PUBLIC_KEY});
       // ===== дальше нужен вход =====
       const user = await authUser(env, req);
       if (!user) throw new HttpError(401, "Требуется вход.");
       if (m !== "GET") await rateLimit(env, "w:" + user.id, 240, 60);
       const st0 = () => modState(env);
+      if(path==="/api/push/subscribe"&&m==="POST"){
+        const b=await readJson(req), sub=b.subscription||b;
+        if(!sub||typeof sub.endpoint!=="string"||!sub.endpoint.startsWith("https://")||!sub.keys||typeof sub.keys.p256dh!=="string"||typeof sub.keys.auth!=="string") throw bad("Некорректная push-подписка.");
+        if(sub.endpoint.length>2048||sub.keys.p256dh.length>256||sub.keys.auth.length>256) throw bad("Подписка слишком большая.");
+        const id=uuid();
+        await env.DB.prepare("INSERT INTO push_subscriptions(id,user_id,endpoint,p256dh,auth,expiration_time,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth,expiration_time=excluded.expiration_time,updated_at=excluded.updated_at").bind(id,user.id,sub.endpoint,sub.keys.p256dh,sub.keys.auth,sub.expirationTime||null,nowIso()).run();
+        return send({ok:true});
+      }
+      if(path==="/api/push/unsubscribe"&&m==="POST"){
+        const b=await readJson(req);
+        if(typeof b.endpoint!=="string") throw bad("Не указан endpoint.");
+        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=? AND user_id=?").bind(b.endpoint,user.id).run();
+        return send({ok:true});
+      }
+      if(path==="/api/push/test"&&m==="POST"){
+        ctx.waitUntil(sendPushToUser(env,user.id,{title:"PULSO",body:"Уведомления подключены.",tag:"pulso-test",url:"./"}));
+        return send({ok:true});
+      }
 
       if (path === "/api/invitations" && m === "POST") {
         if ((await st0()).rank(user.id) !== 5) throw new HttpError(403, "Приглашения может создавать только OWNER.");
@@ -627,6 +699,7 @@ export default {
         const p=await rtk("POST","/meetings/"+meeting.id+"/participants",{name:profile?.nick||"Участник",preset_name:"group_call_host",custom_participant_id:user.id});
         const token=p.token||p.authToken;if(!token) throw new HttpError(502,"Не получен токен участника.");
         await env.DB.prepare("INSERT INTO calls(id,caller_id,recipient_id,meeting_id,call_type,status) VALUES(?,?,?,?,?,'ringing')").bind(callId,user.id,peer,meeting.id,type).run();
+        ctx.waitUntil(sendPushToUser(env,peer,{title:"Входящий "+(type==="video"?"видеозвонок":"аудиозвонок"),body:(profile?.nick||"Участник")+" звонит тебе",tag:"pulso-call-"+callId,url:"./"}));
         return send({callId,meetingId:meeting.id,token,type,peerId:peer},201);
       }
       if(path==="/api/calls/incoming"&&m==="GET"){
@@ -682,6 +755,8 @@ export default {
           env.DB.prepare("INSERT INTO messages(id,sender_id,recipient_id,body) VALUES(?,?,?,?)").bind(id, user.id, peer, body),
           env.DB.prepare("INSERT INTO notifications(id,user_id,actor_id,type,title,body) VALUES(?,?,?,'message','Новое сообщение','Тебе пришло личное сообщение.')").bind(uuid(), peer, user.id)
         ]);
+        const senderProfile=await env.DB.prepare("SELECT json_extract(data,'$.nick') nick FROM pulso_docs WHERE path=?").bind("profiles/"+user.id).first();
+        ctx.waitUntil(sendPushToUser(env,peer,{title:senderProfile?.nick||"Новое сообщение",body:body.slice(0,120),tag:"pulso-message-"+id,url:"./"}));
         return send(await env.DB.prepare("SELECT id,sender_id,recipient_id,body,read_at,created_at FROM messages WHERE id=?").bind(id).first(), 201);
       }
       if (path === "/api/messages/read" && m === "POST") {
