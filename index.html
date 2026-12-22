@@ -487,6 +487,48 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
     pollIncomingCalls();
 
 
+    let lastNotifiedMessageIds=new Set(), messagePollTimer=null;
+    async function requestPulsoNotifications(){
+      if(!("Notification" in window)){alert("Этот браузер не поддерживает уведомления.");return}
+      const p=await Notification.requestPermission();
+      if(p==="granted"){alert("Уведомления PULSO включены на этом устройстве.");}
+      else alert("Разрешение на уведомления не выдано. Проверь настройки браузера.");
+    }
+    async function notifyPulso(title,body,tag,url="./"){
+      if(!("Notification" in window)||Notification.permission!=="granted")return;
+      try{
+        const reg=await navigator.serviceWorker?.ready;
+        if(reg?.showNotification) await reg.showNotification(title,{body,icon:"icon-192.png",badge:"icon-192.png",tag,renotify:false,data:{url}});
+        else new Notification(title,{body,tag});
+      }catch(e){console.warn("PULSO notification",e)}
+    }
+    async function checkNewMessages(){
+      if(!getToken())return;
+      try{
+        const data=await api("/api/messages/inbox");
+        const fresh=data.messages||[];
+        const known=new Set(msgs.map(x=>x.id));
+        for(const m of fresh){
+          if(m.recipient_id!==me||known.has(m.id)||lastNotifiedMessageIds.has(m.id))continue;
+          lastNotifiedMessageIds.add(m.id);
+          const sender=profiles[m.sender_id]?.nick||"Новое сообщение";
+          if(document.visibilityState!=="visible"||panel.hidden||openWith!==m.sender_id)
+            await notifyPulso(sender,m.body,"message-"+m.id);
+        }
+        msgs=fresh;blocked=new Set(data.blocked||[]);
+        setBadge(unreadCount());
+        if(!panel.hidden)render();
+      }catch{}
+    }
+    function startMessageNotifications(){
+      if(messagePollTimer)clearInterval(messagePollTimer);
+      messagePollTimer=setInterval(checkNewMessages,5000);
+    }
+    startMessageNotifications();
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){checkNewMessages();pollIncomingCalls()}});
+    const messageNoticeStyle=document.createElement("style");
+    messageNoticeStyle.textContent="#pulso-notice-enable{border:1px solid #b7f76b;background:#1d2817;color:#e1ffb8;border-radius:12px;padding:9px 12px;font-weight:700;margin:8px 0;width:100%}";
+    document.head.append(messageNoticeStyle);
     async function loadAll() {
       const [inbox, col] = await Promise.all([api("/api/messages/inbox"), api("/api/collections?name=profiles")]);
       msgs = inbox.messages; blocked = new Set(inbox.blocked);
@@ -518,7 +560,10 @@ const SHIM_CSS = "\n  #pz{position:fixed;inset:0;z-index:99999;display:grid;plac
     let searchTimer = null;
     function renderList() {
       const keep = panel.querySelector("input"), had = keep && document.activeElement === keep;
-      panel.replaceChildren(head("Сообщения"));
+      const noticeBtn=el("button","","🔔 Включить уведомления");
+      noticeBtn.id="pulso-notice-enable";noticeBtn.onclick=requestPulsoNotifications;
+      const chatHead=head("Сообщения");chatHead.append(noticeBtn);
+      panel.replaceChildren(chatHead);
       const s = el("input"); s.placeholder = "Найти человека по имени"; s.value = query; s.maxLength = 40;
       const box = el("div", "ls");
       s.oninput = () => {
