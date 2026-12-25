@@ -115,6 +115,59 @@ h1 span,.welcome-card h2 span{background:linear-gradient(90deg,var(--accent),var
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<style id="pulso-design-2026-2">
+/* PULSO studio polish 2: CSS only */
+:root{--accent-3:#d8ff9e;--danger:#ff8fa3;--ease:cubic-bezier(.22,1,.36,1);--ring:0 0 0 4px rgba(183,247,107,.16),0 0 0 1px rgba(183,247,107,.55)}
+body{background-attachment:fixed;letter-spacing:-.01em;text-rendering:optimizeLegibility}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(620px 360px at 50% -8%,rgba(216,255,158,.10),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.025),transparent 28%)}
+.app-shell{position:relative;z-index:1}
+h1,h2,h3{letter-spacing:-.035em;text-wrap:balance}
+p{text-wrap:pretty}
+button,a,input,textarea,select{font:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active,.primary-button:active,.follow-button:active,#pz#pz .p:active,#pz#pz .s:active{transform:translateY(1px) scale(.99)}
+button:disabled{opacity:.55;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+:focus-visible{outline:none;box-shadow:var(--ring)!important}
+.sidebar,.right-panel{border-radius:28px}
+.brand-mark{width:44px;height:44px;display:grid;place-items:center;font-weight:950}
+.nav-item{display:flex;align-items:center;gap:12px;min-height:48px}
+.nav-item.active{box-shadow:inset 0 0 0 1px rgba(183,247,107,.34),0 10px 28px rgba(183,247,107,.12)}
+.feed-heading{max-width:720px}
+.feed-tools{border-radius:24px;box-shadow:0 18px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
+.feed-tabs{gap:6px}
+.feed-tabs button{min-height:42px;padding:0 16px;transition:all .2s var(--ease)}
+.feed-tabs button:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.feed-tabs button.selected{box-shadow:inset 0 0 0 1px rgba(183,247,107,.30)}
+.post-card{border-radius:26px;box-shadow:0 22px 56px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);transition:transform .28s var(--ease),border-color .28s var(--ease),box-shadow .28s var(--ease)}
+.post-card:hover{box-shadow:0 28px 70px rgba(0,0,0,.50),inset 0 1px 0 rgba(255,255,255,.08)}
+.post-caption{color:#eef7e4;overflow-wrap:anywhere}
+.post-image-wrap{box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.avatar,.profile-mini img,.suggestion img,.composer-user img{object-fit:cover;background:rgba(255,255,255,.06)}
+.icon-button{min-width:42px;min-height:42px;display:inline-grid;place-items:center}
+.primary-button,.follow-button{min-height:48px;transition:transform .2s var(--ease),box-shadow .2s var(--ease),filter .2s var(--ease)}
+.primary-button:hover,.follow-button:hover{filter:brightness(1.04)}
+.search-box input,.composer-modal textarea,#pz#pz input,#pdm#pdm .in textarea{transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background .2s var(--ease)}
+.search-box input::placeholder,.composer-modal textarea::placeholder,#pz#pz input::placeholder,#pdm#pdm .in textarea::placeholder{color:rgba(167,179,156,.72)}
+#pz#pz .c{box-shadow:0 36px 100px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.08)}
+#pz#pz input{min-height:54px}
+#pz#pz .p,#pz#pz .s{min-height:54px;width:100%}
+#pz#pz .p:hover{filter:brightness(1.05)}
+#pdm#pdm .msg,#pdm#pdm .bubble{box-shadow:0 10px 28px rgba(0,0,0,.28);overflow-wrap:anywhere}
+#pdm#pdm>.in{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.bottom-nav button{min-height:52px;transition:all .2s var(--ease)}
+.bottom-nav button.active,.bottom-nav button[aria-current]{background:rgba(183,247,107,.14);box-shadow:inset 0 0 0 1px rgba(183,247,107,.24)}
+.empty-state{line-height:1.6}
+@media(max-width:720px){
+ .feed-heading{padding:22px 2px 14px}
+ h1{font-size:clamp(32px,10vw,42px)}
+ .post-card{margin:14px 0;padding:17px}
+ .post-caption{font-size:15.5px}
+ .feed-tools{border-radius:22px;padding:8px}
+ .bottom-nav{border-radius:26px}
+ #pz#pz .c{width:min(100%,420px)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}body::before{display:none}}
+</style>
 <style id="pulso-splash-style">
 #pulso-splash{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#000!important;opacity:1!important;visibility:visible;isolation:isolate;transition:opacity .42s ease,visibility .42s ease}
 #pulso-splash img{display:block;width:min(82vw,560px);height:auto;max-height:72vh;object-fit:contain;opacity:1!important;filter:none!important;mix-blend-mode:normal}
