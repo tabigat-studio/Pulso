@@ -335,7 +335,7 @@ async function authorizeWrite(env, user, parts, newData, oldData, st) {
     throw new HttpError(403, "Нет доступа.");
   }
   // profiles, feed, comments, likes, follows, stories, votes, reports, pics: только свои документы
-  if (second === me) return;
+  if (second === me && (parts.length === 2 || top === "pics")) return;
   throw new HttpError(403, "Можно менять только свои данные.");
 }
 
@@ -345,7 +345,7 @@ async function writeDoc(env, user, req, parts, data) {
   let oldData = null; try { oldData = old ? JSON.parse(old.data) : null; } catch {}
   const st = await modState(env);
   await authorizeWrite(env, user, parts, data, oldData, st);
-  if (data && ["feed","comments","stories"].includes(parts[0]) && textGate(data)) throw new HttpError(400, "Публикация не сохранена: текст нарушает правила семейной сети.");
+  if (data && ["feed","comments","stories","profiles"].includes(parts[0]) && textGate(data)) throw new HttpError(400, "Публикация не сохранена: текст нарушает правила семейной сети.");
 
   const stmts = [];
   if (data === null) {
@@ -548,6 +548,8 @@ export default {
         const b=await readJson(req), sub=b.subscription||b;
         if(!sub||typeof sub.endpoint!=="string"||!sub.endpoint.startsWith("https://")||!sub.keys||typeof sub.keys.p256dh!=="string"||typeof sub.keys.auth!=="string") throw bad("Некорректная push-подписка.");
         if(sub.endpoint.length>2048||sub.keys.p256dh.length>256||sub.keys.auth.length>256) throw bad("Подписка слишком большая.");
+        let pushHost=""; try{pushHost=new URL(sub.endpoint).hostname}catch{throw bad("Некорректная push-подписка.")}
+        if(!["fcm.googleapis.com","updates.push.services.mozilla.com","web.push.apple.com"].includes(pushHost)&&!pushHost.endsWith(".notify.windows.com")) throw bad("Некорректная push-подписка.");
         const id=uuid();
         await env.DB.prepare("INSERT INTO push_subscriptions(id,user_id,endpoint,p256dh,auth,expiration_time,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth,expiration_time=excluded.expiration_time,updated_at=excluded.updated_at").bind(id,user.id,sub.endpoint,sub.keys.p256dh,sub.keys.auth,sub.expirationTime||null,nowIso()).run();
         return send({ok:true});
@@ -675,6 +677,7 @@ export default {
         const parts = parsePath(q.get("path") || "");
         const st = await st0();
         if (!(parts[1] === user.id || st.rank(user.id) === 5)) throw new HttpError(403, "Можно удалять только свои данные.");
+        if (parts[0] === "owner" && ["info","admins"].includes(parts[1])) throw new HttpError(403, "Служебные данные владельца удалять нельзя.");
         await writeDoc(env, user, req, parts, null);
         return send({ ok: true });
       }
@@ -690,9 +693,10 @@ export default {
       if(path==="/api/calls/start"&&m==="POST"){
         const b=await readJson(req),peer=String(b.recipientId||""),type=b.type==="video"?"video":"audio";
         if(!peer||peer===user.id) throw bad("Некорректный собеседник.");
+        if((await st0()).banned.has(user.id)) throw new HttpError(403,"Аккаунт ограничен модераторами.");
         if(!(await env.DB.prepare("SELECT id FROM users WHERE id=? AND status='active'").bind(peer).first())) throw new HttpError(404,"Пользователь не найден.");
         if(await env.DB.prepare("SELECT 1 FROM user_blocks WHERE (blocker_id=?1 AND blocked_id=?2) OR (blocker_id=?2 AND blocked_id=?1) LIMIT 1").bind(user.id,peer).first()) throw new HttpError(403,"Звонок недоступен.");
-        if(await env.DB.prepare("SELECT id FROM calls WHERE status IN ('ringing','accepted') AND (caller_id IN (?,?) OR recipient_id IN (?,?)) LIMIT 1").bind(user.id,peer,user.id,peer).first()) throw new HttpError(409,"Один из участников уже разговаривает.");
+        if(await env.DB.prepare("SELECT id FROM calls WHERE (status='accepted' OR (status='ringing' AND created_at>datetime('now','-2 minutes'))) AND (caller_id IN (?,?) OR recipient_id IN (?,?)) LIMIT 1").bind(user.id,peer,user.id,peer).first()) throw new HttpError(409,"Один из участников уже разговаривает.");
         const meeting=await rtk("POST","/meetings",{title:"PULSO private call"});
         if(!meeting.id) throw new HttpError(502,"Не удалось создать комнату звонка.");
         const callId=uuid(), profile=await env.DB.prepare("SELECT json_extract(data,'$.nick') nick FROM pulso_docs WHERE path=?").bind("profiles/"+user.id).first();
@@ -706,7 +710,7 @@ export default {
         return send((await env.DB.prepare("SELECT c.id,c.caller_id,c.call_type,c.created_at,COALESCE(json_extract(d.data,'$.nick'),'Участник') nick FROM calls c LEFT JOIN pulso_docs d ON d.path='profiles/'||c.caller_id WHERE c.recipient_id=? AND c.status='ringing' AND c.created_at>datetime('now','-2 minutes') ORDER BY c.created_at DESC LIMIT 5").bind(user.id).all()).results||[]);
       }
       if(path==="/api/calls/accept"&&m==="POST"){
-        const b=await readJson(req),call=await env.DB.prepare("SELECT * FROM calls WHERE id=? AND recipient_id=? AND status='ringing'").bind(String(b.callId||""),user.id).first();
+        const b=await readJson(req),call=await env.DB.prepare("SELECT * FROM calls WHERE id=? AND recipient_id=? AND status='ringing' AND created_at>datetime('now','-2 minutes')").bind(String(b.callId||""),user.id).first();
         if(!call) throw new HttpError(404,"Вызов уже завершён.");
         const profile=await env.DB.prepare("SELECT json_extract(data,'$.nick') nick FROM pulso_docs WHERE path=?").bind("profiles/"+user.id).first();
         const p=await rtk("POST","/meetings/"+call.meeting_id+"/participants",{name:profile?.nick||"Участник",preset_name:"group_call_participant",custom_participant_id:user.id});
@@ -774,6 +778,7 @@ export default {
       if (path === "/api/blocks" && (m === "POST" || m === "DELETE")) {
         const b = await readJson(req);
         if (typeof b.userId !== "string" || b.userId === user.id) throw bad("Некорректный пользователь.");
+        if (m === "POST" && !(await env.DB.prepare("SELECT id FROM users WHERE id=? AND status='active'").bind(b.userId).first())) throw new HttpError(404, "Пользователь не найден.");
         if (m === "POST") await env.DB.prepare("INSERT OR IGNORE INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)").bind(user.id, b.userId).run();
         else await env.DB.prepare("DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?").bind(user.id, b.userId).run();
         return send({ ok: true });
