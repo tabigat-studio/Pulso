@@ -13,11 +13,12 @@
 #pulso-incoming{position:fixed;z-index:2147483001;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));background:#182016;border:1px solid #b6f56a;border-radius:20px;padding:18px;color:#fff;box-shadow:0 12px 40px #0009}
 #pulso-incoming .pulso-call-actions{margin-top:12px}
 </style><style id="pulso-keyboard-fix">
-#pdm{position:fixed;top:var(--pdm-vv-top,0px);bottom:auto;height:var(--pdm-vv-height,100dvh);min-height:0;overflow:hidden;overscroll-behavior:none}
-#pdm .hd,#pdm .in{flex:0 0 auto}
-#pdm .ch,#pdm .ls{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#pdm .in{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
-#pdm .in textarea{min-width:0;min-height:44px;max-height:120px;line-height:20px;overflow-y:auto}
+/* Keep the messenger inside the actually visible mobile viewport. */
+#pdm#pdm{position:fixed!important;inset-inline:0!important;top:var(--pdm-vv-top,0px)!important;bottom:auto!important;height:var(--pdm-vv-height,100dvh)!important;max-height:var(--pdm-vv-height,100dvh)!important;min-height:0!important;overflow:hidden!important;overscroll-behavior:none;box-sizing:border-box}
+#pdm#pdm>.hd,#pdm#pdm>.in{flex:0 0 auto}
+#pdm#pdm>.ch,#pdm#pdm>.ls{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#pdm#pdm>.in{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+#pdm#pdm .in textarea{min-width:0;min-height:44px;max-height:120px;line-height:20px;overflow-y:auto}
 </style></head><body>
 <title>PULSO</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
@@ -784,5 +785,5 @@ react/cjs/react-jsx-runtime.production.js:
 (()=>{const splash=document.getElementById("pulso-splash");if(!splash)return;let hidden=false;const hide=()=>{if(hidden)return;hidden=true;splash.classList.add("is-hidden");setTimeout(()=>splash.remove(),500)};if(document.readyState==="complete")setTimeout(hide,950);else addEventListener("load",()=>setTimeout(hide,950),{once:true});setTimeout(hide,4500)})();
 </script>
 <script id="pulso-visual-viewport-fix">
-(()=>{const root=document.documentElement;const vv=window.visualViewport;let raf=0;function sync(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const h=vv?vv.height:window.innerHeight;const top=vv?vv.offsetTop:0;root.style.setProperty("--pdm-vv-height",Math.max(240,h)+"px");root.style.setProperty("--pdm-vv-top",Math.max(0,top)+"px");});}sync();window.addEventListener("resize",sync,{passive:true});window.addEventListener("orientationchange",()=>setTimeout(sync,120),{passive:true});if(vv){vv.addEventListener("resize",sync,{passive:true});vv.addEventListener("scroll",sync,{passive:true});}document.addEventListener("focusin",e=>{if(e.target&&e.target.closest&&e.target.closest("#pdm .in"))setTimeout(sync,80);});document.addEventListener("focusout",e=>{if(e.target&&e.target.closest&&e.target.closest("#pdm .in"))setTimeout(sync,180);});})();
+(()=>{const root=document.documentElement;const vv=window.visualViewport;let raf=0;function sync(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const h=vv?vv.height:window.innerHeight;const top=vv?vv.offsetTop:0;root.style.setProperty("--pdm-vv-height",Math.max(240,h)+"px");root.style.setProperty("--pdm-vv-top",Math.max(0,top)+"px");});}sync();window.addEventListener("resize",sync,{passive:true});window.addEventListener("orientationchange",()=>setTimeout(sync,150),{passive:true});if(vv){vv.addEventListener("resize",sync,{passive:true});vv.addEventListener("scroll",sync,{passive:true});}document.addEventListener("focusin",e=>{if(e.target?.closest?.("#pdm .in"))setTimeout(sync,100);});document.addEventListener("focusout",e=>{if(e.target?.closest?.("#pdm .in"))setTimeout(sync,250);});})();
 </script></body></html>
