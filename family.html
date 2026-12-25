@@ -6,7 +6,7 @@
 <div class="switch"><button id="ownerTab" class="active" type="button">Для владельца</button><button id="joinTab" class="secondary" type="button">У меня есть код</button></div>
 <section id="owner">
 <h1>Создать приглашение</h1><p class="muted">Войти может только OWNER. Код одноразовый, действует 7 дней, его можно привязать к конкретной почте.</p>
-<label>Почта владельца</label><input id="ownerEmail" type="email" autocomplete="username" value="malyuskinyt@gmail.com">
+<label>Почта владельца</label><input id="ownerEmail" type="email" autocomplete="username">
 <label>Пароль PULSO</label><input id="ownerPassword" type="password" autocomplete="current-password">
 <label>Почта родственника (необязательно)</label><input id="inviteEmail" type="email" placeholder="family@example.com">
 <button id="create">Войти и создать приглашение</button><div id="inviteResult"></div>
@@ -24,7 +24,7 @@ const $=id=>document.getElementById(id);
 function status(s,bad=false){$("status").textContent=s;$("status").style.color=bad?"#ff91a4":"#c7d7b8"}
 $("ownerTab").onclick=()=>{$("owner").classList.remove("hidden");$("join").classList.add("hidden");$("ownerTab").classList.add("active");$("joinTab").classList.remove("active");status("")};
 $("joinTab").onclick=()=>{$("join").classList.remove("hidden");$("owner").classList.add("hidden");$("joinTab").classList.add("active");$("ownerTab").classList.remove("active");status("")};
-const qp=new URLSearchParams(location.search);if(qp.has("code")){$("code").value=qp.get("code");$("joinTab").click()}
+const qp=new URLSearchParams(location.search);if(qp.has("code")){$("code").value=qp.get("code");history.replaceState(null,"",location.pathname);$("joinTab").click()}
 $("create").onclick=async()=>{const btn=$("create");btn.disabled=true;status("Проверяю вход…");try{
  const login=await fetch(API+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("ownerEmail").value,password:$("ownerPassword").value})});
  const lr=await login.json();if(!login.ok)throw Error(lr.error||"Не удалось войти.");if(!lr.user||!lr.user.isOwner)throw Error("Этот аккаунт не имеет роли OWNER.");
